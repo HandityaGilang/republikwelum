@@ -69,7 +69,7 @@ header,footer,#radio,#tools,#stick,#note{z-index:1}
  #tip{max-width:96vw;white-space:normal}
 }
 @media(pointer:coarse),(max-width:720px){
- body.play #radio{display:flex;left:auto;right:13px;bottom:280px;border-radius:29px;flex-direction:column;padding:4px}
+ body.play #radio{display:flex;left:auto;right:13px;bottom:354px;border-radius:29px;flex-direction:column;padding:4px}
  body.play #stationName{display:none}
 }
 @media(max-height:560px){
