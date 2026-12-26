@@ -99,7 +99,8 @@ export function station(tracks,notify,panel,renderer,icon){
  }
  const dj=presenter(renderer,voice)
  let index=0,speaking=false,resume=false,currentProgram
- // airing: the spot on air, {ad, started, counted}. inBreak: this presenter break was opened by the song count.
+ // airing: the spot on air, {ad, started, counted}; counted ends when the spot is muted while it plays.
+ // inBreak: this presenter break was opened by the song count.
  let airing=null,inBreak=false
  const key='welum.fm.settings'
  let auto=true,completed=0
@@ -178,6 +179,8 @@ export function station(tracks,notify,panel,renderer,icon){
   if(ad)speak(resume,{src:ad.file},ad)
   else finish()
  }
+ const checkHeard=()=>{if(airing?.started&&!voice.paused&&!audible())airing.counted=false}
+ voice.onvolumechange=checkHeard
  voice.onplaying=()=>{
   if(!speaking||voice.paused)return
   if(!airing){dj.display(currentProgram);return}
@@ -185,6 +188,7 @@ export function station(tracks,notify,panel,renderer,icon){
    airing.started=true
    airing.counted=sponsor.count(airing.ad.id,audible()?'played':'muted')&&audible()
   }
+  checkHeard()
   showSpot()
  }
  voice.ontimeupdate=()=>{if(airing)showSpot()}
