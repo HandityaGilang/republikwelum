@@ -104,18 +104,18 @@ function drawFace(ad,image,w,h){
  if(ad.kind==='billboard'){
   fill('#223b56');c.fillRect(0,0,W,H)
   drawImage(c,image,0,0,W,H)
-  pill(c,W-H*.05,H*.865,H*.085) // At the foot: the board's lamps hang over its top edge.
+  pill(c,W-H*.05,H*.85,H*.1) // At the foot: the board's lamps hang over its top edge.
   return canvas
  }
  fill('#135757',ad.colorA);c.fillRect(0,0,W,H)
  c.textAlign='center';c.textBaseline='middle'
  if(w<h){
   drawImage(c,image,0,0,W,W/2)
-  fill('#fff9dc',ad.colorB);fitText(c,ad.brand,W/2,(W/2+H*.86)/2,W*.86,H*.3)
-  pill(c,W/2+H*.09*1.175,H*.87,H*.09)
+  fill('#fff9dc',ad.colorB);fitText(c,ad.brand,W/2,(W/2+H*.68)/2,W*.86,H*.26)
+  pill(c,W/2+H*.09*1.175,H*.7,H*.09) // Not lower: the price strip stands in front of the foot.
  }else{
   // A long board stands under an eave that hides its top edge, so there the label goes beside the name.
-  const long=w>h*3,size=H*(long?.26:.2),box=Math.min(W*(long?.36:.44),H*2),end=long?W-size*2.35-H*.3:W
+  const long=w>h*3,size=H*(long?.34:.2),box=Math.min(W*(long?.36:.44),H*2),end=long?W-size*2.35-H*.3:W
   drawImage(c,image,0,0,box,H)
   fill('#fff9dc',ad.colorB);fitText(c,ad.brand,(box+end)/2,H*(long?.52:.62),(end-box)*.9,H*.56)
   pill(c,W-H*(long?.15:.09),long?(H-size)/2:H*.09,size)
