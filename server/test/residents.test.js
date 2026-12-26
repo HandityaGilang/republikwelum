@@ -88,6 +88,18 @@ describe('entry',()=>{
  })
 })
 
+describe('search',()=>{
+ it('gives the district of a home, and none without one',async()=>{
+  await enter('ig-a','Budi Satu')
+  await enter('ig-b','Budi Dua')
+  await processArrivals(db,clock+3600000)
+  await db.prepare("INSERT INTO homes (address,resident_id,taken_at) SELECT 'Kos Kenanga · 101',id,0 FROM residents WHERE igsid='ig-a'").run()
+  const {body}=await call('GET','/api/residents?q=budi')
+  expect(body.residents.map(row=>[row.name,row.district])).toEqual([['Budi Dua',null],['Budi Satu','Taman Kali']])
+  expect(Object.keys(body.residents[0]).sort()).toEqual(['arrivedAt','district','ktw','name'])
+ })
+})
+
 describe('me',()=>{
  it('moves from queued to travelling to resident and leaks nothing private',async()=>{
   const cookie=await enter('ig-private','Budi')

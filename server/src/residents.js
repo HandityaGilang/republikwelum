@@ -6,6 +6,7 @@ import {clearedCookie,cookieFor,sessionStatement} from './sessions.js'
 import {formatKtw,STEP_MS,ticketFor,ticketStatement} from './queue.js'
 import {cleanName,nameKey,nameProblem} from '../../shared/names.js'
 import {ageProblem} from '../../shared/age.js'
+import {districtOf} from '../../shared/addresses.js'
 
 export const CONSENT_VERSION='2026-12-27'
 const DEPARTURES_AHEAD=8
@@ -104,10 +105,10 @@ async function search(request,env,{url,now}){
  const query=nameKey(url.searchParams.get('q')??'')
  const length=[...query].length
  if(length<2)return json({residents:[]})
- const {results}=await env.DB.prepare(`SELECT name,ktw,arrived_at FROM residents
-  WHERE arrived_at IS NOT NULL AND substr(name_key,1,?2)=?1 ORDER BY name_key LIMIT 20`).bind(query,length).all()
- // district stays null until shared/addresses.js supplies districtOf.
- return json({residents:results.map(row=>({name:row.name,ktw:formatKtw(row.ktw),arrivedAt:row.arrived_at,district:null}))})
+ const {results}=await env.DB.prepare(`SELECT r.name,r.ktw,r.arrived_at,h.address FROM residents r
+  LEFT JOIN homes h ON h.resident_id=r.id
+  WHERE r.arrived_at IS NOT NULL AND substr(r.name_key,1,?2)=?1 ORDER BY r.name_key LIMIT 20`).bind(query,length).all()
+ return json({residents:results.map(row=>({name:row.name,ktw:formatKtw(row.ktw),arrivedAt:row.arrived_at,district:districtOf(row.address)}))})
 }
 
 export async function cleanupSearches(db,now){
