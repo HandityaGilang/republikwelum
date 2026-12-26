@@ -48,7 +48,7 @@ const MESSAGES={
  bad_kind:'Jenis materi ini tidak dikenal. Muat ulang halaman, lalu coba lagi.',
  bad_form:'Kiriman tidak lengkap. Coba unggah lagi.',
  no_file:'Pilih berkas terlebih dahulu.',
- too_large:'Isian terlalu panjang. Persingkat, lalu coba lagi.',
+ too_large:'Isian terlalu panjang. Persingkat teksnya, lalu coba lagi.',
  unknown_advertiser:'Pengiklan ini tidak ditemukan. Muat ulang halaman, lalu coba lagi.',
  unknown_campaign:'Kampanye ini tidak ditemukan. Muat ulang halaman, lalu coba lagi.',
  unknown_slot:'Slot ini sudah tidak tersedia. Pilih slot lain.',
@@ -56,7 +56,7 @@ const MESSAGES={
  wrong_slot_kind:'Materi ini tidak sesuai dengan jenis slotnya. Pilih materi lain.',
  slot_taken:'Slot sudah terisi pada tanggal ini. Pilih slot atau tanggal lain.',
  creative_not_approved:'Materi ini belum disetujui. Tinjau terlebih dahulu, lalu pasang.',
- placement_has_events:'Penempatan ini sudah memiliki data di laporan sehingga tidak bisa dihapus. Untuk menghentikannya, ubah status kampanye menjadi Dijeda. Semua penempatan di kampanye ini ikut berhenti.',
+ placement_has_events:'Penempatan ini sudah tercatat di laporan sehingga tidak bisa dihapus. Untuk menghentikannya, ubah status kampanye menjadi Dijeda. Semua penempatan dalam kampanye ini akan ikut berhenti.',
  not_found:'Data ini sudah tidak ada. Muat ulang halaman.',
  not_admin:'Sesi Anda sudah berakhir. Muat ulang halaman untuk masuk lagi.',
  offline:'Tidak tersambung ke server atau sesi Anda sudah berakhir. Muat ulang halaman, lalu coba lagi.',
@@ -414,7 +414,7 @@ function addPlacement(campaign){
   const usable=approved(data.slots.find(({id})=>id===slot.value).kind)
   materi.innerHTML=h`${usable.map(creative=>h`<option value="${creative.id}">${creative.kind==='radio'?'Radio':KINDS[creative.kind]}: ${titleOf(creative)}</option>`)}`.text
   materi.disabled=!usable.length
-  $('#t3-ket').textContent=usable.length?'Hanya materi yang sudah disetujui.':'Belum ada materi yang disetujui untuk jenis slot ini. Setujui lewat bagian Materi.'
+  $('#t3-ket').textContent=usable.length?'Hanya materi yang sudah disetujui.':'Belum ada materi yang disetujui untuk jenis slot ini. Setujui di bagian Materi.'
  }
  const check=()=>{
   const from=startOf(mulai.value),to=endOf(sampai.value),other=holder(slot.value,from,to)
