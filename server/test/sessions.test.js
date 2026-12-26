@@ -1,6 +1,8 @@
 import {env} from 'cloudflare:workers'
-import {describe,it,expect} from 'vitest'
-import {createLink,spendStatement,wasSpent} from '../src/links.js'
+import {createExecutionContext} from 'cloudflare:test'
+import {describe,it,expect,vi} from 'vitest'
+import worker from '../src/index.js'
+import {createLink,peekLink,spendStatement,wasSpent} from '../src/links.js'
 import {newToken,sessionStatement,resolveSession,cookieFor,clearedCookie,cleanupSessions} from '../src/sessions.js'
 
 const db=env.DB
@@ -11,6 +13,7 @@ const all=async(sql,...values)=>(await db.prepare(sql).bind(...values).all()).re
 const sessionsOf=id=>all('SELECT * FROM sessions WHERE resident_id=?1 ORDER BY id',id)
 const resident=id=>db.prepare("INSERT INTO residents (id,igsid,name,name_key,birth_year,consent_at,consent_version,created_at) VALUES (?1,?2,?2,?2,2000,0,'1',0)").bind(id,'ig'+id).run()
 const holding=token=>new Request(env.PUBLIC_ORIGIN+'/api/me',{headers:{Cookie:'lain=1; '+cookieFor(token).split(';')[0]}})
+const call=(method,path,token,vars={})=>worker.fetch(new Request(env.PUBLIC_ORIGIN+path,{method,headers:{Origin:env.PUBLIC_ORIGIN,...token&&{Cookie:'__Host-welum='+token}}}),{...env,...vars},createExecutionContext())
 
 function enter(link,nonce,now,{hash},agent=PHONE){
  return db.batch([spendStatement(db,link.token,nonce,now),sessionStatement(db,{hash,nonce,agent,now})])
@@ -105,4 +108,71 @@ describe('resolving a session',()=>{
 it('sets and clears the cookie with the same attributes',()=>{
  expect(expectAttributes(cookieFor('abc'))).toEqual({value:'abc',maxAge:30*86400})
  expect(expectAttributes(clearedCookie())).toEqual({value:'',maxAge:0})
+})
+
+describe('routes',()=>{
+ it('logout removes this session only and clears the cookie',async()=>{
+  await resident(10)
+  const token=await signIn(10),other=await signIn(10)
+  const response=await call('POST','/api/logout',token)
+  expect(response.status).toBe(200)
+  expect(expectAttributes(response.headers.get('Set-Cookie')).maxAge).toBe(0)
+  expect((await call('GET','/api/me/sessions',token)).status).toBe(401)
+  expect((await call('GET','/api/me/sessions',other)).status).toBe(200)
+ })
+ it('log out everywhere removes every session and any link still open',async()=>{
+  await resident(11);await resident(12)
+  const token=await signIn(11),other=await signIn(11),stranger=await signIn(12)
+  const {url}=await (await call('POST','/api/me/handoff',other)).json()
+  const response=await call('DELETE','/api/me/sessions',token)
+  expect(response.status).toBe(200)
+  expect(expectAttributes(response.headers.get('Set-Cookie')).maxAge).toBe(0)
+  expect(await sessionsOf(11)).toHaveLength(0)
+  expect(await peekLink(db,new URL(url).searchParams.get('t'),Date.now())).toBeNull()
+  expect((await call('GET','/api/me/sessions',stranger)).status).toBe(200)
+ })
+ it('lists own sessions without secrets, and ends only own ones',async()=>{
+  await resident(13);await resident(14)
+  const token=await signIn(13);await signIn(13)
+  const stranger=await signIn(14)
+  const {sessions}=await (await call('GET','/api/me/sessions',token)).json()
+  expect(sessions).toHaveLength(2)
+  expect(sessions.filter(session=>session.current)).toHaveLength(1)
+  expect(Object.keys(sessions[0]).sort()).toEqual(['agent','createdAt','current','id','seenAt'])
+  const [foreign]=await sessionsOf(14)
+  expect((await call('DELETE','/api/me/sessions/'+foreign.id,token)).status).toBe(404)
+  expect((await call('GET','/api/me/sessions',stranger)).status).toBe(200)
+  const ended=await call('DELETE','/api/me/sessions/'+sessions.find(session=>!session.current).id,token)
+  expect(ended.status).toBe(200)
+  expect(ended.headers.get('Set-Cookie')).toBeNull()
+  expect(await sessionsOf(13)).toHaveLength(1)
+ })
+ it('handoff gives a working link for the same resident, under the hourly cap',async()=>{
+  await resident(15)
+  const token=await signIn(15)
+  await db.prepare("DELETE FROM login_links WHERE igsid='ig15'").run()
+  const {url}=await (await call('POST','/api/me/handoff',token)).json()
+  expect(new URL(url).origin).toBe(env.PUBLIC_ORIGIN)
+  expect(await peekLink(db,new URL(url).searchParams.get('t'),Date.now())).toEqual({igsid:'ig15',residentId:15})
+  for(let i=0;i<4;i++)expect((await call('POST','/api/me/handoff',token)).status).toBe(200)
+  expect((await call('POST','/api/me/handoff',token)).status).toBe(429)
+ })
+ it('every route but logout needs a session',async()=>{
+  for(const [method,path] of [['GET','/api/me/sessions'],['DELETE','/api/me/sessions'],['DELETE','/api/me/sessions/1'],['POST','/api/me/handoff']])
+   expect((await call(method,path)).status).toBe(401)
+ })
+ it('a database failure that quotes its values shows no token in the log or the answer',async()=>{
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{})
+  const token='ab'.repeat(32)
+  const broken={prepare:sql=>({bind:(...values)=>{throw Error(sql+' '+JSON.stringify(values))}})}
+  for(const [method,path] of [['GET','/api/me/sessions'],['POST','/api/logout']]){
+   const response=await call(method,path,token,{DB:broken})
+   expect(response.status).toBe(500)
+   expect(await response.text()).not.toContain(token)
+  }
+  const logged=log.mock.calls.flat().map(error=>error.message+error.stack).join('\n')
+  log.mockRestore()
+  expect(logged).toContain('sessions')
+  expect(logged).not.toContain(token)
+ })
 })

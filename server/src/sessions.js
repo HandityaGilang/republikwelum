@@ -1,5 +1,6 @@
 // Resident sessions: 30 days at most, 14 days idle, an opaque token in the cookie and its SHA-256 in the database.
-import {hashToken} from './links.js'
+import {fail,json} from './http.js'
+import {createLink,hashToken} from './links.js'
 
 export {newToken} from './links.js'
 
@@ -56,4 +57,36 @@ export async function cleanupSessions(db,now){
  await db.prepare('DELETE FROM sessions WHERE created_at<=?1 OR seen_at<=?2').bind(now-LIFE_MS,now-IDLE_MS).run()
 }
 
-export const routes=[]
+const gone=()=>json({ok:true},200,{'Set-Cookie':clearedCookie()})
+
+export const routes=[
+ // No auth: a browser whose session has already ended still gets its cookie cleared.
+ {method:'POST',path:'/api/logout',handler:async(request,env)=>{
+  const token=cookieToken(request)
+  if(token)await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?1').bind(await hashToken(token)).run()
+  return gone()
+ }},
+ {method:'GET',path:'/api/me/sessions',auth:'session',handler:async(request,env,{resident,session})=>{
+  const {results}=await env.DB.prepare('SELECT id,agent,created_at,seen_at FROM sessions WHERE resident_id=?1 ORDER BY seen_at DESC,id DESC')
+   .bind(resident.id).all()
+  return json({sessions:results.map(row=>({id:row.id,agent:row.agent,createdAt:row.created_at,seenAt:row.seen_at,current:row.id===session.id}))})
+ }},
+ // Open links go too, or a handoff link made from a stolen session would outlive it.
+ {method:'DELETE',path:'/api/me/sessions',auth:'session',handler:async(request,env,{resident,now})=>{
+  await env.DB.batch([
+   env.DB.prepare('UPDATE login_links SET used_at=?2 WHERE igsid=?1 AND used_at IS NULL').bind(resident.igsid,now),
+   env.DB.prepare('DELETE FROM sessions WHERE resident_id=?1').bind(resident.id)
+  ])
+  return gone()
+ }},
+ {method:'DELETE',path:'/api/me/sessions/:id',auth:'session',handler:async(request,env,{params,resident,session})=>{
+  const {meta}=await env.DB.prepare('DELETE FROM sessions WHERE id=?1 AND resident_id=?2').bind(params.id,resident.id).run()
+  if(meta.changes===0)fail(404,'not_found')
+  return params.id===String(session.id)?gone():json({ok:true})
+ }},
+ {method:'POST',path:'/api/me/handoff',auth:'session',handler:async(request,env,{resident,now})=>{
+  const link=await createLink(env.DB,{igsid:resident.igsid,residentId:resident.id,now})
+  if(link.limited)fail(429,'slow_down')
+  return json({url:env.PUBLIC_ORIGIN+'/masuk?t='+link.token})
+ }}
+]
