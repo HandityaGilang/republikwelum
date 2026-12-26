@@ -600,10 +600,12 @@ async function main(){
  world.updateMatrixWorld();sync();renderer.render(world,camera)
  drawHost()
  chat.update(dt)
- if(!ticks++)$('wait').remove()
+ if(!ticks++){
+  $('wait').remove()
+  if(online&&!state.city)notify('Data kota belum bisa dimuat. Kamu tetap bisa melihat-lihat.')
+ }
  requestAnimationFrame(frame)
  }
- if(online&&!state.city)notify('Data kota belum bisa dimuat. Kamu tetap bisa melihat-lihat.')
  requestAnimationFrame(frame)
 }
 // Who the page belongs to is the server's answer. What the last scene left in this tab counts only for the same
