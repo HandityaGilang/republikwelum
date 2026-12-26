@@ -5,7 +5,8 @@ try{
  const p=await browser.newPage({viewport:{width:1120,height:800}})
  const errors=[]
  p.on('pageerror',e=>{console.log(e.stack);errors.push(e.message)})
- p.setDefaultTimeout(16000)
+ // The avatar walks to the furniture first, and software rendering makes that walk slow.
+ p.setDefaultTimeout(90000)
  const url=require('url').pathToFileURL(require('path').resolve('Republik-Welum.html')).href+'#hunian'
  await p.addInitScript(()=>{if(!localStorage.getItem('welum.hunian.v1'))localStorage.setItem('welum.hunian.v1',JSON.stringify({kind:0,unit:'B1',type:0}))})
  const shot=async name=>{await p.waitForTimeout(390);await p.screenshot({path:'docs/screenshots/'+name+'.jpg',quality:94})}
