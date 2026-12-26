@@ -4,9 +4,16 @@ import {stores,tryLook,exclusive,stock,blocksHat} from './shopping.js'
 import * as T from 'three'
 import {groups,options,colors,normalize,saveLook,loadLook,preset} from './wardrobe.js'
 import {makeAvatar} from './avatar.js'
+import {myLook,online,sendLook} from './online.js'
 const $=id=>document.getElementById(id)
 const swatchNames={skin:['Porselen','Kuning langsat','Madu','Sawo matang','Karamel','Cokelat','Kopi'],tint:['Hitam','Cokelat tua','Kastanye','Keemasan','Abu perak','Burgundi','Biru tua','Ungu'],top:['Kunyit','Toska','Merah','Salem','Krem','Biru','Arang','Ungu','Hijau'],bottom:['Gelap','Denim','Cokelat','Khaki','Zaitun','Mawar','Laut','Putih'],extra:['Merah','Hijau','Emas','Kopi','Biru tua','Krem','Mawar','Langit']}
 swatchNames.inner=swatchNames.top
+// The saved look, with the shop items being worn on top: those last for the session and are never saved.
+export function carry(look,worn){
+ const next={...look}
+ for(const key of Object.keys(stock))if(exclusive(key,worn[key]))next[key]=worn[key]
+ return next
+}
 export function studio(onSave){
  const dialog=$('studio')
  dialog.innerHTML=`<div class="sHead"><div><small>REPUBLIK WELUM</small><h2>Studio warga</h2></div><button id="sCancel" aria-label="Batal" title="Batal">×</button></div>
@@ -146,15 +153,19 @@ export function studio(onSave){
  draft=normalize(p,citizen.id);yaw=0;rebuild();showFields()
  }
  $('sReset').onclick=()=>{draft=store?{...citizen.look}:preset(citizen.id);yaw=0;rebuild();showFields();if(store)updatePrice()}
- $('sSave').onclick=()=>{
- citizen.apply(draft)
- let saved=false
+ $('sSave').onclick=async()=>{
+ let saved=false,worn=draft
  if(!store){
-  const basic={...draft},previous=loadLook(citizen.id)
-  for(const key of Object.keys(stock))if(exclusive(key,draft[key]))basic[key]=previous[key]
-  saved=saveLook(citizen.id,basic)
+  const basic={...worn},previous=online?myLook():loadLook(citizen.id)
+  for(const key of Object.keys(stock))if(exclusive(key,worn[key]))basic[key]=previous[key]
+  if(online){
+   $('sSave').disabled=true
+   try{worn=carry(await sendLook(basic),worn);saved=true}catch{} // onSave says it was not saved.
+   if(!dialog.open){if(saved)citizen.apply(worn);return}
+  }else saved=saveLook(citizen.id,basic)
  }
- dialog.close();onSave(citizen,saved,store,Object.keys(stock).some(k=>exclusive(k,draft[k])))
+ citizen.apply(worn)
+ dialog.close();onSave(citizen,saved,store,Object.keys(stock).some(k=>exclusive(k,worn[k])))
  }
  $('sCancel').onclick=()=>dialog.close()
  dialog.onclose=()=>{if(dialog.open)return;cancelAnimationFrame(raf);model?.dispose();model=null}
