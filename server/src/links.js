@@ -19,13 +19,17 @@ export async function newToken(){
 
 // A cancelled link has used_at set and used_by NULL. Its expiry is left alone: a request whose clock was
 // read just before the cancellation would still pass a shortened one.
-export async function createLink(db,{igsid,residentId=null,now}){
+// A handoff link (residentId set) carries originAt, the login time of the session that made it, so the
+// session it opens keeps the same 30-day limit. DM links and handoff links are capped apart: a session
+// holder cannot use up the owner's DM links.
+export async function createLink(db,{igsid,residentId=null,originAt=null,now}){
  const {token,hash}=await newToken()
  const expiresAt=now+LINK_MS
  const [created]=await db.batch([
-  db.prepare(`INSERT INTO login_links (token_hash,igsid,resident_id,created_at,expires_at)
-   SELECT ?1,?2,?3,?4,?5 WHERE (SELECT COUNT(*) FROM login_links WHERE igsid=?2 AND created_at>?6)<?7`)
-   .bind(hash,igsid,residentId,now,expiresAt,now-CAP_MS,CAP),
+  db.prepare(`INSERT INTO login_links (token_hash,igsid,resident_id,created_at,expires_at,origin_at)
+   SELECT ?1,?2,?3,?4,?5,?8 WHERE (SELECT COUNT(*) FROM login_links
+    WHERE igsid=?2 AND created_at>?6 AND (resident_id IS NULL)=(?3 IS NULL))<?7`)
+   .bind(hash,igsid,residentId,now,expiresAt,now-CAP_MS,CAP,originAt),
   db.prepare(`UPDATE login_links SET used_at=?3 WHERE igsid=?2 AND used_at IS NULL AND token_hash<>?1
    AND EXISTS (SELECT 1 FROM login_links WHERE token_hash=?1)`).bind(hash,igsid,now)
  ])

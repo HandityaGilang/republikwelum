@@ -11,7 +11,8 @@ CREATE TABLE tickets (
 CREATE TABLE login_links (
   token_hash TEXT PRIMARY KEY, igsid TEXT NOT NULL, resident_id INTEGER,
   created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
-  used_at INTEGER, used_by TEXT);
+  used_at INTEGER, used_by TEXT,
+  origin_at INTEGER);
 CREATE INDEX login_links_igsid ON login_links (igsid, created_at);
 CREATE TABLE sessions (
   id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,

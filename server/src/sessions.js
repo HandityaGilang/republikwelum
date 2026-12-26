@@ -29,7 +29,7 @@ function summary(agent){
 // Goes after spendStatement in the same batch. agent is the User-Agent header; only a summary of it is stored.
 export function sessionStatement(db,{hash,nonce,agent,now}){
  return db.prepare(`INSERT INTO sessions (token_hash,resident_id,created_at,seen_at,agent)
-  SELECT ?1,r.id,?3,?3,?4 FROM login_links l JOIN residents r ON r.igsid=l.igsid WHERE l.used_by=?2`)
+  SELECT ?1,r.id,COALESCE(l.origin_at,?3),?3,?4 FROM login_links l JOIN residents r ON r.igsid=l.igsid WHERE l.used_by=?2`)
   .bind(hash,nonce,now,summary(agent))
 }
 
@@ -79,13 +79,18 @@ export const routes=[
   ])
   return gone()
  }},
- {method:'DELETE',path:'/api/me/sessions/:id',auth:'session',handler:async(request,env,{params,resident,session})=>{
-  const {meta}=await env.DB.prepare('DELETE FROM sessions WHERE id=?1 AND resident_id=?2').bind(params.id,resident.id).run()
+ // Open links go with it: the ended session may have made a handoff link.
+ {method:'DELETE',path:'/api/me/sessions/:id',auth:'session',handler:async(request,env,{params,resident,session,now})=>{
+  const [,{meta}]=await env.DB.batch([
+   env.DB.prepare(`UPDATE login_links SET used_at=?3 WHERE igsid=?4 AND used_at IS NULL
+    AND EXISTS (SELECT 1 FROM sessions WHERE id=?1 AND resident_id=?2)`).bind(params.id,resident.id,now,resident.igsid),
+   env.DB.prepare('DELETE FROM sessions WHERE id=?1 AND resident_id=?2').bind(params.id,resident.id)
+  ])
   if(meta.changes===0)fail(404,'not_found')
   return params.id===String(session.id)?gone():json({ok:true})
  }},
- {method:'POST',path:'/api/me/handoff',auth:'session',handler:async(request,env,{resident,now})=>{
-  const link=await createLink(env.DB,{igsid:resident.igsid,residentId:resident.id,now})
+ {method:'POST',path:'/api/me/handoff',auth:'session',handler:async(request,env,{resident,session,now})=>{
+  const link=await createLink(env.DB,{igsid:resident.igsid,residentId:resident.id,originAt:session.createdAt,now})
   if(link.limited)fail(429,'slow_down')
   return json({url:env.PUBLIC_ORIGIN+'/masuk?t='+link.token})
  }}
