@@ -9,7 +9,7 @@ import {COPY,BUTTON_TITLE} from './bot-copy.js'
 const VERSION='v27.0'
 const HOUR_MS=3600000
 const WINDOW_MS=24*HOUR_MS
-// Per cron tick: keeps one run short of the Worker's subrequest limit and Meta's Conversations limit.
+// Graph calls per cron tick, replies included, so that one tick stays small.
 const POLL_CALLS=40
 const WEBHOOK_PATH='/webhooks/instagram'
 
@@ -151,14 +151,16 @@ async function poll(env,now){
   const recent=(detail.messages?.data??[]).slice(0,20).filter(item=>!(now-millis(item.created_time)>=WINDOW_MS))
   for(const item of recent.reverse()){
    if(await seen(env.DB,item.id))continue
-   if(calls>=POLL_CALLS)return
+   // Room for the read, the follow question and the reply: a claimed message must not lose its reply.
+   if(calls+3>POLL_CALLS)return
    const message=await get('message','/'+encodeURIComponent(item.id)+'?fields=id,created_time,from,to,message')
    if(!message){complete=false;continue}
    const from=message.from?.id
    if(from===account||!message.message)await claim(env.DB,item.id,now)
-   else if(from&&message.to?.data?.some(to=>to.id===account))
+   else if(from&&message.to?.data?.some(to=>to.id===account)){
+    calls+=2
     await intake(env,{igsid:from,mid:item.id,text:message.message,at:millis(message.created_time),now})
-   else{
+   }else{
     // Not claimed: a wrong IG_ACCOUNT_ID must not mark messages the webhook still has to answer.
     complete=false
     console.error('instagram poll: message not addressed to IG_ACCOUNT_ID')
