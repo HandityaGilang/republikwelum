@@ -87,6 +87,21 @@ describe('who is an admin',()=>{
   expect((await call('/api/admin/slots',{},{ENVIRONMENT:'Development'})).status).toBe(403)
   expect((await call('/api/admin/slots')).status).toBe(200)
  })
+ it('gives the admin page to an admin and only a 403 to anyone else',async()=>{
+  const asked=[]
+  const ASSETS={fetch:async input=>{asked.push(new URL(input.url??input).pathname);return new Response('<b id="email"></b>',{headers:{'Content-Type':'text/html'}})}}
+  for(const headers of [{},{'Cf-Access-Jwt-Assertion':await token({key:keys.other.privateKey})}]){
+   const refused=await call('/admin',{headers},{...PRODUCTION,ASSETS})
+   expect(refused.status).toBe(403)
+   expect(await refused.json()).toEqual({error:{code:'not_admin'}})
+  }
+  expect(asked).toEqual([])
+  const served=await call('/admin',{headers:{'Cf-Access-Jwt-Assertion':await token()}},{...PRODUCTION,ASSETS})
+  expect(served.status).toBe(200)
+  expect(served.headers.get('Cache-Control')).toBe('no-store')
+  expect(await served.text()).toContain('admin@contoh.invalid')
+  expect(asked).toEqual(['/admin'])
+ })
  it('guards every admin route',async()=>{
   const routes=[['GET','/api/admin/advertisers'],['POST','/api/admin/advertisers'],['GET','/api/admin/campaigns'],['POST','/api/admin/campaigns'],['PATCH','/api/admin/campaigns/1'],['GET','/api/admin/creatives'],['POST','/api/admin/creatives'],['POST','/api/admin/creatives/1/approve'],['GET','/api/admin/placements'],['POST','/api/admin/placements'],['DELETE','/api/admin/placements/1'],['GET','/api/admin/slots'],['GET','/api/admin/files/1']]
   for(const [method,path] of routes)expect((await send(method,path,undefined,PRODUCTION)).status).toBe(403)

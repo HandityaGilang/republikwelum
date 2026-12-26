@@ -15,7 +15,18 @@ import * as admin from './admin.js'
 import * as report from './report.js'
 
 const health={method:'GET',path:'/api/health',handler:(request,env,ctx)=>json({ok:true,now:ctx.now})}
-const modules=[links,sessions,residents,queue,city,homes,looks,instagram,ads,admin,report]
+// Two pages whose address is not their file's. The assets binding drops '.html' (it answers 307 to
+// '/admin.html'), so the names here have none. A report's address holds its token: never cached, never a referrer.
+const page=async(env,name)=>{
+ const {body,status}=await env.ASSETS.fetch('https://assets.local/'+name)
+ return new Response(body,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}})
+}
+const pages={routes:[
+ {method:'GET',path:'/admin',auth:'admin',handler:async(request,env,ctx)=>new HTMLRewriter()
+  .on('#email',{element:element=>{element.setInnerContent(ctx.admin.email)}}).transform(await page(env,'admin'))},
+ {method:'GET',path:'/laporan/:token',handler:(request,env)=>page(env,'laporan')}
+]}
+const modules=[links,sessions,residents,queue,city,homes,looks,instagram,ads,admin,report,pages]
 
 const pattern=path=>new RegExp('^'+path.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/:(\w+)/g,'(?<$1>[^/.]+)').replace(/\*$/,'.*')+'$')
 
