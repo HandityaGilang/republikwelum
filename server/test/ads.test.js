@@ -2,7 +2,7 @@ import {env} from 'cloudflare:workers'
 import {createExecutionContext} from 'cloudflare:test'
 import {describe,it,expect,beforeEach} from 'vitest'
 import worker from '../src/index.js'
-import {routes,activePlacements,wibDay} from '../src/ads.js'
+import {routes,activePlacements,rollup,wibDay} from '../src/ads.js'
 
 const NOW=Date.parse('2027-03-10T05:00:00Z')
 const DAY=86400000
@@ -97,6 +97,44 @@ describe('event intake',()=>{
   expect(await post([{p:1,k:'rendered'}])).toEqual({accepted:0})
   expect(await post([{p:1,k:'rendered'}],{session:'sesi-halaman-000002'})).toEqual({accepted:1})
   expect(await post([{p:1,k:'click'}],{now:NOW+60000})).toEqual({accepted:1})
+ })
+})
+
+describe('roll-up',()=>{
+ // NOW is 12:00 WIB, so the oldest kept day starts 90 days back at 00:00 WIB.
+ const seed=(at,session,kind)=>run('INSERT INTO ad_events (at,placement_id,session,kind) VALUES (?1,1,?2,?3)',at,session,kind)
+ const daily=()=>rows('SELECT day,kind,n FROM ad_daily ORDER BY day,kind')
+ const left=async()=>(await rows('SELECT COUNT(*) AS n FROM ad_events'))[0].n
+
+ it('moves a 91-day-old event into ad_daily, leaves an 89-day-old one, and runs twice safely',async()=>{
+  const old=NOW-91*DAY
+  await seed(old,'a','rendered')
+  await seed(old,'a','click')
+  await seed(old,'b','rendered')
+  await seed(NOW-89*DAY,'c','rendered')
+  await rollup(env.DB,NOW)
+  const day=wibDay(old)
+  const expected=[{day,kind:'click',n:1},{day,kind:'rendered',n:2},{day,kind:'sessions',n:2}]
+  expect(await daily()).toEqual(expected)
+  expect(await left()).toBe(1)
+  await rollup(env.DB,NOW)
+  expect(await daily()).toEqual(expected)
+  expect(await left()).toBe(1)
+ })
+ it('takes only whole WIB days, so no session is counted in two halves',async()=>{
+  const dayStart=Date.parse('2026-12-09T17:00:00Z')
+  expect(NOW-90*DAY).toBeGreaterThan(dayStart)
+  await seed(dayStart-1,'a','rendered')
+  await seed(dayStart,'b','rendered')
+  await rollup(env.DB,NOW)
+  expect(await daily()).toEqual([{day:'2026-12-09',kind:'rendered',n:1},{day:'2026-12-09',kind:'sessions',n:1}])
+  expect(await left()).toBe(1)
+ })
+ it('forgets old rate counters of ad sessions and no others',async()=>{
+  await post([])
+  await run("INSERT INTO rate (key,bucket,n) VALUES ('other',1,1)")
+  await rollup(env.DB,NOW+2*60000)
+  expect(await rows('SELECT key FROM rate')).toEqual([{key:'other'}])
  })
 })
 

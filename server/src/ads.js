@@ -6,10 +6,14 @@ const KINDS=['rendered','viewable','unmeasured','click','played','completed','mu
 const BOT=/bot|crawler|spider|headless|curl|python-requests/i
 const WIB_MS=7*3600000
 const MINUTE_MS=60000
+const DAY_MS=86400000
+const KEPT_DAYS=90
 const MAX_EVENTS=50
 const POSTS_PER_MINUTE=60
 
 export function wibDay(ms){return new Date(ms+WIB_MS).toISOString().slice(0,10)}
+// The same day as wibDay, computed by the database from ad_events.at.
+export const SQL_DAY=`date((at+${WIB_MS})/1000,'unixepoch')`
 
 export async function activePlacements(db,now){
  const {results}=await db.prepare(`SELECT p.id,p.slot,r.kind,r.brand,r.headline,r.body,r.click_url AS clickUrl,
@@ -65,4 +69,16 @@ export const routes=[
  {method:'GET',path:'/ads/file/:id',handler:file}
 ]
 
-export async function rollup(db,now){}
+// Whole WIB days only, so a session is never counted in both ad_daily and ad_events.
+// The batch is one transaction: no reader sees an event in both places or in neither.
+export async function rollup(db,now){
+ const cutoff=Math.floor((now-KEPT_DAYS*DAY_MS+WIB_MS)/DAY_MS)*DAY_MS-WIB_MS
+ const add=select=>db.prepare(`INSERT INTO ad_daily (day,placement_id,kind,n) ${select}
+  ON CONFLICT (day,placement_id,kind) DO UPDATE SET n=n+excluded.n`).bind(cutoff)
+ await db.batch([
+  add(`SELECT ${SQL_DAY},placement_id,kind,COUNT(*) FROM ad_events WHERE at<?1 GROUP BY 1,2,3`),
+  add(`SELECT ${SQL_DAY},placement_id,'sessions',COUNT(DISTINCT session) FROM ad_events WHERE at<?1 GROUP BY 1,2`),
+  db.prepare('DELETE FROM ad_events WHERE at<?1').bind(cutoff),
+  db.prepare("DELETE FROM rate WHERE key LIKE 'ads:%' AND bucket<?1").bind(Math.floor(now/MINUTE_MS))
+ ])
+}
