@@ -106,4 +106,24 @@ describe('me',()=>{
   expect(JSON.stringify(done)).not.toContain('ig-private')
   expect((await call('GET','/api/me')).status).toBe(401)
  })
+ it('deletion leaves no trace and frees the name',async()=>{
+  const cookie=await enter('ig-gone','Hapus Saya')
+  const {id}=await db.prepare('SELECT id FROM residents').first()
+  await processArrivals(db,clock+3600000)
+  await db.prepare("INSERT INTO homes (address,resident_id,taken_at) VALUES ('Rumah 1',?1,0)").bind(id).run()
+  await db.prepare("INSERT INTO looks (resident_id,look,saved_at) VALUES (?1,'{}',0)").bind(id).run()
+  await db.prepare("INSERT INTO dev_outbox (igsid,payload,at) VALUES ('ig-gone','{}',0)").run()
+  await link('ig-gone')
+  const answer=await call('DELETE','/api/me',{cookie})
+  expect(answer.status).toBe(200)
+  expect(answer.set).toContain('Max-Age=0')
+  const tables=['residents','tickets','login_links','sessions','homes','looks','news','dev_outbox','rate','dm_seen','counters']
+  for(const table of tables){
+   const {results}=await db.prepare('SELECT * FROM '+table).all()
+   expect(JSON.stringify(results)).not.toMatch(/ig-gone|hapus saya/i)
+  }
+  expect([await count('homes'),await count('looks'),await count('tickets'),await count('sessions'),await count('login_links')]).toEqual([0,0,0,0,0])
+  expect((await call('GET','/api/me',{cookie})).status).toBe(401)
+  expect(await enter('ig-new','Hapus Saya')).toBeTruthy()
+ })
 })

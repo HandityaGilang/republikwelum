@@ -2,7 +2,7 @@
 // ctx.resident and the table rows hold igsid and birth_year: build every response field by field.
 import {fail,json,readJson} from './http.js'
 import {newToken,peekLink,spendStatement} from './links.js'
-import {cookieFor,sessionStatement} from './sessions.js'
+import {clearedCookie,cookieFor,sessionStatement} from './sessions.js'
 import {formatKtw,STEP_MS,ticketFor,ticketStatement} from './queue.js'
 import {cleanName,nameKey,nameProblem} from '../../shared/names.js'
 import {ageProblem} from '../../shared/age.js'
@@ -84,8 +84,19 @@ async function me(request,env,{resident,now}){
  })
 }
 
+// Sessions, ticket, home and look go with the resident row by cascade.
+async function remove(request,env,{resident}){
+ await env.DB.batch([
+  env.DB.prepare('DELETE FROM login_links WHERE igsid=?1').bind(resident.igsid),
+  env.DB.prepare('DELETE FROM dev_outbox WHERE igsid=?1').bind(resident.igsid),
+  env.DB.prepare('DELETE FROM residents WHERE id=?1').bind(resident.id)
+ ])
+ return json({ok:true},200,{'Set-Cookie':clearedCookie()})
+}
+
 export const routes=[
  {method:'POST',path:'/api/entry/open',handler:open},
  {method:'POST',path:'/api/entry/register',handler:register},
- {method:'GET',path:'/api/me',auth:'session',handler:me}
+ {method:'GET',path:'/api/me',auth:'session',handler:me},
+ {method:'DELETE',path:'/api/me',auth:'session',handler:remove}
 ]
