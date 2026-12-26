@@ -1,0 +1,108 @@
+import {env} from 'cloudflare:workers'
+import {createExecutionContext} from 'cloudflare:test'
+import {describe,it,expect,beforeEach} from 'vitest'
+import worker from '../src/index.js'
+import {routes,activePlacements,wibDay} from '../src/ads.js'
+
+const NOW=Date.parse('2027-03-10T05:00:00Z')
+const DAY=86400000
+const run=(sql,...values)=>env.DB.prepare(sql).bind(...values).run()
+const rows=async sql=>(await env.DB.prepare(sql).all()).results
+
+// Campaign 1 is active; 2 is draft, 3 paused, 4 active but not yet started. Placement n belongs to
+// campaign n; placement 5 is on campaign 1 but its own dates are over.
+beforeEach(async()=>{
+ for(const table of ['ad_events','ad_daily','placements','creatives','creative_files','campaigns','advertisers','rate'])await run('DELETE FROM '+table)
+ await run("INSERT INTO advertisers (id,name,created_at) VALUES (1,'Toko Contoh',0)")
+ await run("INSERT INTO creative_files (id,mime,bytes) VALUES (1,'image/png',x'89504e47')")
+ const campaign=(id,status,from)=>run("INSERT INTO campaigns (id,advertiser_id,name,starts_at,ends_at,status,report_token,created_at) VALUES (?1,1,'c',?3,?4,?2,'t'||?1,0)",id,status,from,NOW+DAY)
+ await campaign(1,'active',0)
+ await campaign(2,'draft',0)
+ await campaign(3,'paused',0)
+ await campaign(4,'active',NOW+1000)
+ for(let id=1;id<=4;id++)await run("INSERT INTO creatives (id,campaign_id,kind,brand,headline,body,click_url,color_a,color_b,file_id,approved_at) VALUES (?1,?1,'billboard','Merek Contoh','Judul','Isi','https://contoh.invalid/','#112233','#445566',1,1)",id)
+ const place=(id,campaignId,slot,from,to)=>run('INSERT INTO placements (id,campaign_id,creative_id,slot,starts_at,ends_at) VALUES (?1,?2,?2,?3,?4,?5)',id,campaignId,slot,from,to)
+ await place(1,1,'billboard-1',0,NOW+DAY)
+ await place(2,2,'billboard-2',0,NOW+DAY)
+ await place(3,3,'billboard-3',0,NOW+DAY)
+ await place(4,4,'billboard-4',0,NOW+DAY)
+ await place(5,1,'radio-break',0,NOW)
+})
+
+const SESSION='sesi-halaman-000001'
+const route=(method,path)=>routes.find(r=>r.method===method&&r.path===path)
+async function post(events,{session=SESSION,now=NOW,agent='Mozilla/5.0',body}={}){
+ const request=new Request(env.PUBLIC_ORIGIN+'/api/ads/events',{method:'POST',headers:{'User-Agent':agent},body:body??JSON.stringify({session,events})})
+ const response=await route('POST','/api/ads/events').handler(request,env,{now})
+ return response.json()
+}
+const stored=()=>rows('SELECT placement_id AS p, kind FROM ad_events ORDER BY placement_id, kind')
+
+describe('active placements',()=>{
+ it('holds only placements inside their dates on a running campaign',async()=>{
+  expect(await activePlacements(env.DB,NOW)).toEqual([{id:1,slot:'billboard-1',kind:'billboard',brand:'Merek Contoh',headline:'Judul',body:'Isi',clickUrl:'https://contoh.invalid/',file:'/ads/file/1',colorA:'#112233',colorB:'#445566'}])
+ })
+ it('serves the creative file as stored, cacheable for ever',async()=>{
+  const response=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/ads/file/1'),env,createExecutionContext())
+  expect(response.status).toBe(200)
+  expect(response.headers.get('Content-Type')).toBe('image/png')
+  expect(response.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable')
+  expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([0x89,0x50,0x4e,0x47])
+  const missing=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/ads/file/99'),env,createExecutionContext())
+  expect(missing.status).toBe(404)
+ })
+})
+
+describe('event intake',()=>{
+ it('stores a repeated (placement, session, kind) once, without error',async()=>{
+  expect(await post([{p:1,k:'rendered'},{p:1,k:'viewable'},{p:1,k:'viewable'}])).toEqual({accepted:2})
+  expect(await post([{p:1,k:'viewable'}])).toEqual({accepted:0})
+  expect(await stored()).toEqual([{p:1,kind:'rendered'},{p:1,kind:'viewable'}])
+ })
+ it('stores a viewable that arrives alone together with its rendered',async()=>{
+  await post([{p:1,k:'viewable'}])
+  expect(await stored()).toEqual([{p:1,kind:'rendered'},{p:1,kind:'viewable'}])
+ })
+ it('dates a viewable with its rendered, so both fall on one day',async()=>{
+  await post([{p:1,k:'rendered'}],{now:NOW-DAY})
+  await post([{p:1,k:'viewable'}])
+  expect(await rows('SELECT DISTINCT at FROM ad_events')).toEqual([{at:NOW-DAY}])
+ })
+ it('drops inactive placements, unknown placements, unknown kinds and junk without saying which',async()=>{
+  const junk=[{p:2,k:'rendered'},{p:3,k:'viewable'},{p:4,k:'click'},{p:5,k:'played'},{p:99,k:'rendered'},{p:1,k:'sessions'},{p:'1',k:'rendered'},null,{p:1,k:'click'}]
+  expect(await post(junk)).toEqual({accepted:1})
+  expect(await stored()).toEqual([{p:1,kind:'click'}])
+ })
+ it('refuses 51 events with 422 too_many and takes 50',async()=>{
+  const events=n=>Array.from({length:n},()=>({p:1,k:'rendered'}))
+  await expect(post(events(51))).rejects.toMatchObject({status:422,code:'too_many'})
+  expect(await stored()).toEqual([])
+  expect(await post(events(50))).toEqual({accepted:1})
+ })
+ it('refuses a session outside 16 to 64 characters and a body without events',async()=>{
+  for(const session of ['x'.repeat(15),'x'.repeat(65),12345678901234567])
+   await expect(post([{p:1,k:'rendered'}],{session})).rejects.toMatchObject({status:422})
+  await expect(post(null,{body:'null'})).rejects.toMatchObject({status:422})
+  await expect(post('rendered')).rejects.toMatchObject({status:422})
+  expect(await post([{p:1,k:'rendered'}],{session:'x'.repeat(16)})).toEqual({accepted:1})
+  expect(await post([{p:1,k:'rendered'}],{session:'y'.repeat(64)})).toEqual({accepted:1})
+ })
+ it('drops a bot',async()=>{
+  for(const agent of ['Mozilla/5.0 (compatible; Googlebot/2.1)','HeadlessChrome/120','curl/8.0','python-requests/2.32','SomeSpider','a CRAWLER'])
+   expect(await post([{p:1,k:'rendered'}],{agent})).toEqual({accepted:0})
+  expect(await stored()).toEqual([])
+ })
+ it('drops a session beyond 60 posts in a minute, and takes it again the next minute',async()=>{
+  for(let i=0;i<60;i++)await post([])
+  expect(await post([{p:1,k:'rendered'}])).toEqual({accepted:0})
+  expect(await post([{p:1,k:'rendered'}],{session:'sesi-halaman-000002'})).toEqual({accepted:1})
+  expect(await post([{p:1,k:'click'}],{now:NOW+60000})).toEqual({accepted:1})
+ })
+})
+
+describe('WIB day',()=>{
+ it('changes at 17:00 UTC',()=>{
+  expect(wibDay(Date.parse('2027-01-01T16:59:59Z'))).toBe('2027-01-01')
+  expect(wibDay(Date.parse('2027-01-01T17:00:00Z'))).toBe('2027-01-02')
+ })
+})

@@ -1,4 +1,68 @@
-export const routes=[]
-export async function activePlacements(db,now){return []}
+// Brand placements: what is on show now, event intake, creative files and the roll-up.
+// Counting rules: spec S8.3.
+import {fail,json,readJson} from './http.js'
+
+const KINDS=['rendered','viewable','unmeasured','click','played','completed','muted']
+const BOT=/bot|crawler|spider|headless|curl|python-requests/i
+const WIB_MS=7*3600000
+const MINUTE_MS=60000
+const MAX_EVENTS=50
+const POSTS_PER_MINUTE=60
+
+export function wibDay(ms){return new Date(ms+WIB_MS).toISOString().slice(0,10)}
+
+export async function activePlacements(db,now){
+ const {results}=await db.prepare(`SELECT p.id,p.slot,r.kind,r.brand,r.headline,r.body,r.click_url AS clickUrl,
+  '/ads/file/'||r.file_id AS file,r.color_a AS colorA,r.color_b AS colorB
+  FROM placements p JOIN campaigns c ON c.id=p.campaign_id JOIN creatives r ON r.id=p.creative_id
+  WHERE p.starts_at<=?1 AND p.ends_at>?1 AND c.status='active' AND c.starts_at<=?1 AND c.ends_at>?1
+  AND r.approved_at IS NOT NULL ORDER BY p.id`).bind(now).all()
+ return results
+}
+
+async function overLimit(db,session,now){
+ const row=await db.prepare(`INSERT INTO rate (key,bucket,n) VALUES (?1,?2,1)
+  ON CONFLICT (key,bucket) DO UPDATE SET n=n+1 RETURNING n`).bind('ads:'+session,Math.floor(now/MINUTE_MS)).first()
+ return row.n>POSTS_PER_MINUTE
+}
+
+async function receive(request,env,{now}){
+ if(BOT.test(request.headers.get('User-Agent')??''))return json({accepted:0})
+ const body=await readJson(request)
+ const session=body?.session
+ if(typeof session!=='string'||session.length<16||session.length>64)fail(422,'bad_session')
+ if(!Array.isArray(body.events))fail(422,'bad_events')
+ if(body.events.length>MAX_EVENTS)fail(422,'too_many')
+ if(await overLimit(env.DB,session,now))return json({accepted:0})
+
+ const active=new Set((await activePlacements(env.DB,now)).map(p=>p.id))
+ const events=body.events.filter(e=>active.has(e?.p)&&KINDS.includes(e.k))
+ const insert=env.DB.prepare('INSERT INTO ad_events (at,placement_id,session,kind) VALUES (?1,?2,?3,?4) ON CONFLICT DO NOTHING')
+ // A viewable carries its rendered's time, so the pair never splits across two WIB days.
+ const viewable=env.DB.prepare(`INSERT INTO ad_events (at,placement_id,session,kind)
+  SELECT at,placement_id,session,'viewable' FROM ad_events WHERE placement_id=?1 AND session=?2 AND kind='rendered'
+  ON CONFLICT DO NOTHING`)
+ const statements=[],counted=[]
+ for(const {p,k} of events){
+  if(k==='viewable')statements.push(insert.bind(now,p,session,'rendered'))
+  counted.push(statements.length)
+  statements.push(k==='viewable'?viewable.bind(p,session):insert.bind(now,p,session,k))
+ }
+ const results=statements.length?await env.DB.batch(statements):[]
+ return json({accepted:counted.filter(i=>results[i].meta.changes>0).length})
+}
+
+async function file(request,env,{params}){
+ const row=await env.DB.prepare('SELECT mime,bytes FROM creative_files WHERE id=?1').bind(params.id).first()
+ if(!row)fail(404,'not_found')
+ return new Response(new Uint8Array(row.bytes),{headers:{
+  'Content-Type':row.mime,'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'
+ }})
+}
+
+export const routes=[
+ {method:'POST',path:'/api/ads/events',handler:receive},
+ {method:'GET',path:'/ads/file/:id',handler:file}
+]
+
 export async function rollup(db,now){}
-export function wibDay(ms){return null}
