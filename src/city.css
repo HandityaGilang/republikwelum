@@ -459,4 +459,37 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
  #sheet{left:12px;right:auto;top:12px;bottom:auto;width:min(360px,60vw);max-height:calc(100dvh - 24px);z-index:4}
  #found{height:180px}
  #popup:has(.rw){max-height:96dvh}
+/* Brand placements: the ad card and the radio spot */
+#adCard[hidden],#adSpot[hidden],#adCard [hidden]{display:none}
+.adMark{flex:none;padding:0 12px;border-radius:14px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;line-height:26px;letter-spacing:0}
+#adCard{position:fixed;left:24px;top:196px;width:360px;max-height:calc(100dvh - 330px);overflow:auto;padding:20px;border-radius:22px;z-index:2;outline:none}
+#adCard h2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0;padding-right:44px;font-size:26px;line-height:1.12;text-wrap:balance}
+#adTitle{min-width:0;overflow-wrap:anywhere}
+#adCard p{margin:16px 0 0;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+#adCard #adPlace{margin-top:4px;font-size:14px;color:#3b605c}
+#adCard #adHeadline{font-weight:600}
+#adCard #adHeadline+#adBody{margin-top:6px}
+#adCard #adHeadline[hidden]+#adBody{margin-top:16px}
+#adClose{position:absolute;top:12px;right:12px;width:40px;min-height:40px;padding:0;background:#f2e6c9}
+#adClose svg{width:16px;height:16px;stroke-width:3}
+#adLink{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;margin-top:16px;padding:6px 18px;border-radius:30px;background:var(--mint);color:#fff;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;transition:background .18s,transform .14s}
+#adLink span{min-width:0;overflow-wrap:anywhere}
+#adLink svg{flex:none;width:20px;height:20px}
+#adLink:hover{background:#095e55}
+#adLink:active{transform:translateY(2px)}
+#adLink:focus-visible{outline:3px solid #ed772e;outline-offset:2px}
+#figureCard:not([hidden])~#adCard,.findingHome :is(#adCard,#adSpot){display:none}
+#adSpot{position:fixed;left:24px;bottom:160px;display:flex;align-items:center;gap:10px;max-width:min(360px,calc(100vw - 30px));padding:10px 16px;color:var(--paper);background:#153d43;border:2px solid var(--paper);border-radius:18px 18px 18px 4px;box-shadow:0 4px 0 #122b32;pointer-events:none;z-index:2}
+#adSpot .adMark{background:var(--gold);color:var(--ink)}
+#adSpot b{min-width:0;font-size:18px;line-height:1.2;color:var(--gold);overflow-wrap:anywhere}
+#radio.spot #fmTicker{color:#ffd166;text-shadow:none;animation:none}
+@media(max-width:880px){
+ #adCard{left:12px;right:12px;top:auto;bottom:96px;width:auto;max-height:calc(100dvh - 310px)}
+ body:has(#adCard:not([hidden])) :is(#radio,#tools,#stick){display:none!important}
+ #adSpot{left:15px;bottom:182px}
+}
+@media(pointer:coarse),(max-width:720px){body.play #adSpot{left:25px;bottom:245px}}
+@media(max-height:560px){
+ #adCard{left:12px;right:auto;top:12px;bottom:auto;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+ #adSpot,body.play #adSpot{left:12px;bottom:72px}
 }

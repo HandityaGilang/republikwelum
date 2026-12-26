@@ -1,0 +1,166 @@
+// The counts a brand is billed on, from the player's camera to the campaign report.
+// Builds dist/, runs its own server on an empty temporary database and drives the game in the system Chrome.
+// Run: node scripts/check/check-ads.cjs   (PORT, default 8787)
+const {spawn,spawnSync}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const assert=require('node:assert/strict'),{chromium}=require('playwright'),sharp=require('sharp')
+const PORT=Number(process.env.PORT)||8787,origin='http://localhost:'+PORT
+const wrangler=path.resolve('node_modules/wrangler/bin/wrangler.js'),config=['--config','server/wrangler.jsonc']
+const POST_MS=15000
+
+async function call(route,options){
+ const response=await fetch(origin+route,options),data=await response.json()
+ assert(response.ok,route+' answered '+response.status+' '+JSON.stringify(data))
+ return data
+}
+const post=(route,body)=>call(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+
+async function serve(temporary){
+ await assert.rejects(fetch(origin),undefined,'port '+PORT+' is in use: set PORT')
+ const run=args=>{
+  const done=spawnSync(process.execPath,args,{encoding:'utf8'})
+  assert.equal(done.status,0,done.stdout+done.stderr)
+ }
+ run(['build.mjs','--web'])
+ run([wrangler,'d1','migrations','apply','DB','--local','--persist-to',temporary,...config])
+ const vars=path.join(temporary,'dev.vars')
+ fs.writeFileSync(vars,fs.readFileSync('server/.dev.vars.example','utf8').replaceAll('localhost:8787','localhost:'+PORT))
+ const server=spawn(process.execPath,[wrangler,'dev',...config,'--port',String(PORT),'--persist-to',temporary,'--env-file',vars],{stdio:['ignore','pipe','pipe']})
+ let log=''
+ await new Promise((resolve,reject)=>{
+  const read=data=>{log+=data;if(log.includes('Ready on'))resolve()}
+  server.stdout.on('data',read);server.stderr.on('data',read)
+  server.on('exit',()=>reject(Error('the server stopped:\n'+log)))
+ })
+ return server
+}
+function stop(server){
+ // wrangler runs the Worker in a child process of its own.
+ if(process.platform==='win32')spawnSync('taskkill',['/pid',String(server.pid),'/T','/F'])
+ else server.kill()
+}
+
+async function seed(slot){
+ const now=Date.now(),dates={startsAt:now-60000,endsAt:now+86400000}
+ const {id:advertiserId}=await post('/api/admin/advertisers',{name:'Teh Walang '+slot})
+ const {id,reportToken}=await post('/api/admin/campaigns',{advertiserId,name:'Uji hitungan',status:'active',...dates})
+ const image=await sharp({create:{width:800,height:400,channels:3,background:'#f5c842'}}).png().toBuffer()
+ const form=new FormData()
+ for(const [key,value] of Object.entries({campaign_id:id,kind:'billboard',brand:'Teh Walang',click_url:'https://tehwalang.example/'}))form.append(key,String(value))
+ form.append('file',new Blob([image],{type:'image/png'}),'baliho.png')
+ const creative=await call('/api/admin/creatives',{method:'POST',body:form})
+ await post('/api/admin/creatives/'+creative.id+'/approve',{})
+ await post('/api/admin/placements',{creativeId:creative.id,slot,...dates})
+ return reportToken
+}
+
+;(async()=>{
+ const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'welum-ads-'))
+ let server,browser
+ try{
+  server=await serve(temporary)
+  // Billboard 2: the map entry "Baliho Bapak Negara" puts the camera in front of it.
+  const token=await seed('billboard-2'),behind=await seed('billboard-3')
+  // The server drops events from a browser that calls itself headless. Set at launch, because a context's own
+  // userAgent does not reach the page-hide send.
+  const userAgent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--user-agent='+userAgent]})
+  async function session(){
+   const context=await browser.newContext({viewport:{width:640,height:400}}),page=await context.newPage()
+   const sent=[]
+   page.on('pageerror',error=>sent.push('page error: '+error.message))
+   page.on('response',response=>{if(response.url().endsWith('/api/ads/events'))sent.push(response.status())})
+   page.posted=()=>page.waitForResponse(response=>response.url().endsWith('/api/ads/events'),{timeout:POST_MS*3})
+   page.setDefaultTimeout(60000)
+   await page.goto(origin)
+   await page.waitForFunction(()=>!document.getElementById('wait'))
+   // The creative is on its board once its file has arrived and two frames have passed.
+   await page.waitForFunction(()=>performance.getEntriesByType('resource').filter(({name})=>name.includes('/ads/file/')).length===2)
+   return {page,context,sent}
+  }
+  const travel=(page,to)=>page.evaluate(to=>{document.getElementById('area').click();document.querySelector('#places [data-loc="'+to+'"]').click()},to)
+  const face=page=>travel(page,29)
+  const drag=async(page,button,dx,dy)=>{
+   await page.mouse.move(320,200);await page.mouse.down({button})
+   await page.mouse.move(320+dx,200+dy,{steps:4});await page.mouse.up({button})
+  }
+  async function expect(title,impressions,viewable,report=token){
+   const {totals}=await call('/api/report/'+report)
+   assert.deepEqual([totals.impressions,totals.viewable,totals.nonviewable,totals.undetermined],[impressions,viewable,impressions-viewable,0],title)
+   console.log('OK',title+':',impressions,'impressions,',viewable,'viewable so far')
+  }
+
+  // Sessions stay open while the report is read, so the regular post is what is tested, not the page-hide one.
+  let s=await session(),posted=s.page.posted()
+  await face(s.page)
+  await s.page.waitForTimeout(2000)
+  await posted
+  await expect('facing the board for two seconds',1,1)
+  await s.context.close()
+
+  s=await session();posted=s.page.posted()
+  // Look straight down from far away before the board comes on screen.
+  await drag(s.page,'right',0,190)
+  for(let i=0;i<8;i++)await s.page.mouse.wheel(0,140)
+  await s.page.waitForTimeout(1500)
+  await drag(s.page,'left',0,180);await drag(s.page,'left',0,120)
+  await s.page.waitForTimeout(2500)
+  await posted
+  await expect('steep and far',2,1)
+  await s.context.close()
+
+  s=await session()
+  await s.page.waitForTimeout(POST_MS+2000)
+  assert.deepEqual(s.sent,[],'nothing to send')
+  await expect('never on screen',2,1)
+  await s.context.close()
+
+  s=await session();posted=s.page.posted()
+  await face(s.page)
+  await s.page.waitForTimeout(2000)
+  await s.page.click('#home')
+  await s.page.waitForTimeout(1500)
+  await face(s.page)
+  await posted
+  // The same tab after a reload is still the same session.
+  await s.page.reload()
+  await s.page.waitForFunction(()=>!document.getElementById('wait'))
+  posted=s.page.posted()
+  await face(s.page)
+  await posted
+  await expect('one session looking twice',3,2)
+  assert(s.sent.every(status=>status===200),'every post accepted: '+s.sent)
+
+  // The regular posts never get through here, so only the page-hide send can deliver.
+  s=await session()
+  await s.page.route('**/api/ads/events',route=>route.request().resourceType()==='fetch'?route.abort():route.continue())
+  await face(s.page)
+  await s.page.waitForTimeout(5000)
+  await s.page.goto('about:blank')
+  await s.page.waitForTimeout(1000)
+  await expect('leaving with everything unsent',4,3)
+  await s.context.close()
+
+  // Billboard 3 from a low camera stands behind a building with a sixth of it showing; from higher up it is clear.
+  s=await session();posted=s.page.posted()
+  await travel(s.page,21)
+  await s.page.waitForTimeout(2500)
+  await drag(s.page,'right',-73,-95)
+  await s.page.waitForTimeout(2500)
+  for(let i=0;i<2;i++)await drag(s.page,'left',-190,61)
+  await posted
+  await s.page.waitForTimeout(POST_MS+2000)
+  await expect('behind a building',1,0,behind)
+  posted=s.page.posted()
+  await drag(s.page,'right',0,80)
+  await s.page.waitForTimeout(1500)
+  await drag(s.page,'left',0,-150)
+  await s.page.waitForTimeout(3000)
+  await posted
+  await expect('the same board, clear',1,1,behind)
+  console.log('Ad counts from camera to report OK')
+ }finally{
+  await browser?.close()
+  if(server)stop(server)
+  fs.rmSync(temporary,{recursive:true,force:true,maxRetries:10,retryDelay:300})
+ }
+})().catch(error=>{console.error(error);process.exitCode=1})

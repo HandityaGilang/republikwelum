@@ -25,6 +25,7 @@ import {bindCamera} from './camera.js'
 import {carry,studio} from './studio.js'
 import {allowed,arrived,myLook,onChange,online,start,state} from './online.js'
 import {residentUI} from './resident-ui.js'
+import {showAds} from './ads.js'
 const $=id=>document.getElementById(id)
 const paths={
  avatar:'M8 3H6L1 7 4 11 6 10V21H18V10L20 11 23 7 18 3H16C16 8 8 8 8 3Z',
@@ -583,6 +584,7 @@ async function main(){
  camera.lookAt(x,1.32,z)
  camera.right=w/2;camera.left=-w/2;camera.top=halfHeight;camera.bottom=-camera.top;camera.updateProjectionMatrix()
  }
+ if(online)showAds(camera,canvas)
  const ticker=new T.Timer();ticker.connect(document)
  function frame(now){
  ticker.update(now)
