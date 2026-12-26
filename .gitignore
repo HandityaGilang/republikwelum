@@ -1,3 +1,6 @@
 node_modules/
 Republik-Welum.html
 *.zip
+dist/
+.wrangler/
+server/.dev.vars

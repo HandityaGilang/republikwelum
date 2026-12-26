@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "build:web": "node build.mjs --web",
     "start": "node build.mjs --serve"
   },
   "dependencies": {
