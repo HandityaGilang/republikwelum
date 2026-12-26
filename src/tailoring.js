@@ -92,8 +92,13 @@ export function dress(body,p,{H,L,r,b,shoulders,thick,top,pants,skin,accent,plai
    const y=lerp(y0,y1,t),m=(x0+x1)/2,x=m+(lerp(x0,x1,u)-m)*(1-taper*t);return on(seat(x,y,side,rows),y,off,rows)
   })),{thick})
  }
- function strap(c,path,width,{side=1,rows=block,off=.014}={}){
-  body.sheet(c,path.map(([x,y,lift=off])=>[-.5,.5].map(u=>on(seat(x+u*width,y,side,rows),y,lift,rows))),{thick:.018})
+ function strap(c,path,width,{side=1,rows=block,off=.014,over=0}={}){
+  // Halfway points follow the curved shoulder. A strap worn over the clothes rises `over` the collar.
+  const line=path.flatMap(([x,y,lift=off],i)=>{
+   const [u,v,near=off]=path[i+1]??[]
+   return i<path.length-1?[[x,y,lift],[(x+u)/2,(y+v)/2,(lift+near)/2]]:[[x,y,lift]]
+  })
+  body.sheet(c,line.map(([x,y,lift])=>[-.5,0,.5].map(u=>on(seat(x+u*width,y,side,rows),y,lift+over*Math.min(1,Math.max(0,y/H-.6)/.2),rows))),{thick:Math.max(over?.03:.018,off)})
  }
  // The two edges of a fold are measured on the actual garment. Angles
  // run from the centre front towards each shoulder.
@@ -231,8 +236,8 @@ export function dress(body,p,{H,L,r,b,shoulders,thick,top,pants,skin,accent,plai
   patch(pants,-shoulder*.62,shoulder*.62,H*.38,H*.72,{off:.024,thick:.03,taper:.12})
   patch(denim,-shoulder*.36,shoulder*.36,H*.46,H*.6,{off:.034})
   for(const k of pair){
-   strap(pants,[[k*shoulder*.5,H*.66],[k*shoulder*.52,H*.8],[k*shoulder*.46,H*.93]],.05,{off:.02})
-   strap(pants,[[k*shoulder*.2,H*.4],[k*shoulder*.36,H*.7],[k*shoulder*.46,H*.93]],.05,{side:-1})
+   strap(pants,[[k*shoulder*.5,H*.66],[k*shoulder*.52,H*.8],[k*shoulder*.46,H*.93]],.05,{off:.02,over:.024})
+   strap(pants,[[k*shoulder*.2,H*.4],[k*shoulder*.36,H*.7],[k*shoulder*.46,H*.93]],.05,{side:-1,over:.024})
    button(k*shoulder*.48,H*.68,gold,block,.034)
   }
  }else if(shirt||id===4){
@@ -257,7 +262,7 @@ export function dress(body,p,{H,L,r,b,shoulders,thick,top,pants,skin,accent,plai
  }
  const back=depth*(outer?1.05:1)
  if(p.bag===1||p.bag===6){
-  for(const k of pair)strap(accent,[[k*.145,H*.2],[k*.15,H*.5],[k*.14,H*.76],[k*.11,H*.95]],.046,{off:outer?.03:.02})
+  for(const k of pair)strap(accent,[[k*.145,H*.2],[k*.15,H*.5],[k*.14,H*.76],[k*.11,H*.95]],.046,{off:outer?.03:.02,over:.024})
   body.block(accent,0,H*.5,-back-.075,.32,.36,.16,{cut:.3})
   body.block(tone(accent,.78),0,H*.37,-back-.16,.23,.15,.05,{cut:.3})
   if(p.bag===6)for(const k of pair)body.loft(accent,[[k*.075,H*.76,-back-.07,.05,.03],[k*.1,H*.96,-back-.08,.055,.03],[k*.115,H*1.12,-back-.09,.02,.014]],{n:6})
@@ -265,7 +270,7 @@ export function dress(body,p,{H,L,r,b,shoulders,thick,top,pants,skin,accent,plai
  if(p.bag===4){band(accent,H*.1,.046,block,.02);body.block(accent,.02,H*.13,back+.05,.26,.13,.085,{cut:.3});body.block(tone(accent,.7),.02,H*.15,back+.09,.2,.026,.018)}
  if([2,5,7].includes(p.bag)){
   const lift=outer?.032:.018,low=p.bag===5?H*.34:H*.2
-  for(const side of pair)strap(accent,[[-radius*.8,low],[-radius*.42,H*.45],[0,H*.7],[.09,H*.93]],.042,{side,off:lift})
+  for(const side of pair)strap(accent,[[-radius*.8,low],[-radius*.42,H*.45],[0,H*.7],[.09,H*.93]],.042,{side,off:lift,over:.024})
   if(p.bag===5){
    body.block(ink,-.02,H*.34,back+.075,.24,.16,.1);body.stud(accent,-.02,H*.34,back+.13,.13,.05,0,0,12);body.stud(ink,-.02,H*.34,back+.16,.09,.02,0,0,12)
    body.block(gold,.06,H*.34+.088,back+.075,.045,.026,.04)

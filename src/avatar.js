@@ -115,7 +115,7 @@ export function makeAvatar(p,signature){
  const root=new T.Group(),skin=solid('skin',p.skin),hair=signature?.hair??solid('tint',p.tint),top=signature?.top??solid('top',p.top),pants=solid('bottom',p.bottom),accent=solid('extra',p.extra)
  // One skeleton. A body type changes breadth, never the head or the joints.
  const [wide,shoulders,depth,thick]=[[1,1,1,1],[.84,.88,.9,.88],[1.22,1.08,1.24,1.13],[1.07,1.24,1.08,1.13],[1.38,1.2,1.4,1.26]][p.body]
- const h=[.83,1,1.22][p.height], L=.53*h,H=.57*(.55+.45*h),r=.222*wide,b=.17*depth
+ const h=[.83,1,1.22][p.height], L=.53*h,H=.57*(.55+.45*h),r=.222*wide,b=.2*depth
  const torso=group(root,0,L),head=group(torso,0,H+.334,.012)
  const body=piece(torso),skull=piece(head)
  const mask=portrait(p,skin,p.hair===6?dark:hair)

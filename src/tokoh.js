@@ -53,7 +53,7 @@ function greet(arms,t,h,body,quick){
 }
 // Sashes and straps run over the shoulder and lie on the garment.
 function diagonal(cut,c,H,shift,width,off){
- for(const side of sides)cut.strap(c,[[-.2,.06,.02],[-.13,.3,.024],[-.02,.56],[.08,.78],[.12,.94]].map(([x,y,near])=>[x+shift,H*y,near]),width,{side,off})
+ for(const side of sides)cut.strap(c,[[-.2,.06,.02],[-.13,.3,.022],[-.02,.56,.026],[.08,.78],[.12,.94]].map(([x,y,near])=>[x+shift,H*y,near]),width,{side,off:side>0?off:.024,over:.024})
 }
 const leader={
  hair:'#a1a5af',covered:true,top:'#122843',
@@ -115,7 +115,7 @@ const cook={
   cut.patch(ivory,-.15,.15,.03,H*.74,{off:.022,thick:.03,taper:.2})
   for(let i=-2;i<=2;i++)cut.patch(red,i*.064-.018,i*.064+.018,low+.02,-.06,{rows:cut.skirt,off:.032})
   for(const k of sides){
-   cut.strap(ivory,[[k*.11,H*.7],[k*.11,H*.82],[k*.085,H*.94]],.04,{off:.022})
+   cut.strap(ivory,[[k*.11,H*.7],[k*.11,H*.82],[k*.085,H*.94]],.04,{off:.022,over:.024})
    m.block(ivory,k*.075,H*.17,-cut.depth-.045,.12,.075,.04,{rz:k*.35})
   }
   cut.patch(ivory,-.2,.2,H*.12,H*.21,{side:-1,off:.02})
@@ -164,7 +164,7 @@ const photo={
   star(m,.2,.31,.385,.1,gold)
  },
  body(m,H,cut){
-  for(const k of sides)cut.strap(ink,[[k*.17,H*.36],[k*.15,H*.62],[k*.1,H*.93]],.04,{off:.03})
+  for(const k of sides)cut.strap(ink,[[k*.17,H*.36],[k*.15,H*.62],[k*.1,H*.93]],.04,{off:.03,over:.024})
  },prop(m,d){
   m.block(ink,0,.175,d+.109,.36,.24,.16)
   m.block('#c6e1ce',0,.262,d+.109,.366,.07,.166)
