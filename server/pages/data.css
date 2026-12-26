@@ -1,0 +1,179 @@
+/* Admin and report pages. The look is docs/prototype/data.css (frames d-* and r-*) with the board's frame removed:
+   paper, ink, rules instead of boxes, colour only for a state that needs someone. Class n sits on the body. */
+@font-face { font-family: "Source Serif 4"; font-weight: 200 900; font-display: swap; src: url(/fonts/source-serif-4-latin-opsz-normal.woff2) format("woff2"); }
+@font-face { font-family: "Hanken Grotesk"; font-weight: 100 900; font-display: swap; src: url(/fonts/hanken-grotesk-latin-wght-normal.woff2) format("woff2"); }
+
+:root { background: #EEEBE4; scrollbar-gutter: stable; }
+[hidden] { display: none !important; }
+:root .n {
+  --paper: #EEEBE4; --paper-2: #E3DFD5; --field: #F7F5F0; --ink: #161513; --ink-2: #45423C; --ink-3: #5F5B53;
+  --rule: #C6C0B4; --cmp: #8C867B; --cmp-fill: #B8B2A6; --alarm: #A3231A; --warn: #7A5300; --warn-mark: #C58A00;
+  --serif: "Source Serif 4", Georgia, serif; --sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+  margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%;
+  font: 400 16px/1.5 var(--sans); font-variant-numeric: lining-nums tabular-nums; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent;
+}
+:root .n * { box-sizing: border-box; }
+:root .n :is(h1, h2, h3, p, dl, dd, figure) { margin: 0; }
+:root .n :is(h1, h2, h3) { font-family: var(--serif); font-weight: 600; text-wrap: balance; }
+:root .n h1 { font-size: 36px; line-height: 1.1; letter-spacing: -.01em; }
+:root .n h2 { font-size: 23px; line-height: 1.2; }
+:root .n h1:focus { outline: 0; }
+:root .n ::selection { background: var(--ink); color: var(--paper); }
+:root .n :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.n .hal { padding: 0 32px 40px; }
+.n .mast { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 32px; flex-wrap: wrap; padding: 18px 0 10px; border-bottom: 3px solid var(--ink); }
+.n .mast a { color: inherit; text-decoration: none; display: flex; gap: 12px; align-items: baseline; }
+.n .mast a b { font: 700 28px/1 var(--serif); }
+.n .mast a:hover b { text-decoration: underline 2px; text-underline-offset: .15em; }
+.n .mast span, .n .sub { color: var(--ink-2); }
+.n .judul { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 32px; flex-wrap: wrap; padding: 24px 0; }
+.n .judul .sub { margin-top: 8px; }
+.n .aksi { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- Controls: 44 px, 2 px radius, one icon size ---------- */
+:root .n :is(button, .btn) { font: 600 16px/1.2 var(--sans); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid var(--cmp); border-radius: 2px; background: transparent; cursor: pointer; white-space: nowrap; text-decoration: none; transition: background-color .12s; }
+:root .n :is(button, .btn):hover:not(:disabled) { background: var(--paper-2); }
+:root .n button.utama { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+:root .n button.utama:hover:not(:disabled) { background: var(--ink-2); }
+:root .n button.hapus { background: var(--alarm); border-color: var(--alarm); color: #fff; }
+:root .n button.hapus:hover:not(:disabled) { background: #861b13; }
+:root .n :is(button, .btn).ikon { width: 36px; min-height: 36px; padding: 0; }
+:root .n button.ikon.buang { color: var(--alarm); }
+:root .n button:disabled { opacity: .45; cursor: not-allowed; }
+:root .n svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root .n .lebar-tetap { min-width: 214px; }
+:root .n :is(input:not([type=radio]), select, textarea) { font: 400 16px/1.4 var(--sans); color: var(--ink); width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; background: var(--field); border: 1px solid var(--cmp); border-radius: 2px; caret-color: var(--ink); }
+.n .berkas { display: flex; align-items: center; gap: 16px; }
+:root .n select:not([multiple]) { appearance: none; padding-right: 34px; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 10px center / 18px no-repeat; }
+:root .n .salah :is(input, select) { border-color: var(--alarm); box-shadow: 0 0 0 1px var(--alarm); }
+.n .f { display: grid; gap: 12px; align-content: start; }
+.n .f label, .n .f .lbl { font-weight: 600; }
+.n .ket { color: var(--ink-2); min-height: 24px; }
+.n .salah-teks { color: var(--alarm); font-weight: 600; }
+.n .atur .ket { min-height: 44px; align-content: center; }
+.n .lebar { grid-column: 1 / -1; }
+.n .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+
+/* One of several: a row of buttons, the chosen one filled. The template draws these as text tabs; here an action
+   is always drawn as a button. */
+.n .pilih { display: flex; flex-wrap: wrap; gap: 12px 8px; }
+:root .n .pilih button { padding: 0 14px; }
+:root .n .pilih button[aria-pressed=true], :root .n .pilih button[aria-pressed=true]:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
+/* ---------- Tables ---------- */
+.n .blok { margin-top: 32px; border-top: 3px solid var(--ink); padding-top: 12px; }
+.n .kepala { display: flex; justify-content: space-between; align-items: center; gap: 20px 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.n table { width: 100%; border-collapse: collapse; }
+.n th { padding: 4px 12px 8px; text-align: left; vertical-align: bottom; font-weight: 600; color: var(--ink-2); line-height: 1.4; border-bottom: 1px solid var(--ink); }
+.n td { height: 48px; padding: 6px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; line-height: 1.4; }
+.n :is(th, td):first-child { padding-left: 0; }
+.n :is(th, td):last-child { padding-right: 0; }
+.n .tetap { table-layout: fixed; }
+.n .r { text-align: right; }
+.n .nw { white-space: nowrap; }
+.n .total td { border-top: 2px solid var(--ink); border-bottom: 0; font-weight: 600; }
+.n td .sub { display: block; }
+.n .baris { cursor: pointer; }
+.n .baris:hover td { background: var(--paper-2); }
+.n .st { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.n .st.tunggu { color: var(--warn); font-weight: 600; }
+.n .st.tunggu::before { content: ""; width: 12px; height: 11px; background: var(--warn-mark); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.n .st.mati { color: var(--ink-3); }
+.n .gbr { display: block; width: 96px; height: 48px; object-fit: cover; background: var(--ink); }
+.n .gbr.suara { display: grid; place-items: center; color: var(--paper); }
+
+/* ---------- Slot calendar: which slot is free on which day ---------- */
+.n .kal td { height: 46px; }
+.n .kal .garis { width: 46%; padding: 0 12px; }
+.n .hari { display: grid; grid-template-columns: repeat(var(--hari), 1fr); font-weight: 400; }
+.n .hari span { border-left: 1px solid var(--rule); padding-left: 4px; font-size: 14px; white-space: nowrap; }
+.n .pita { position: relative; display: grid; grid-template-columns: repeat(var(--hari), 1fr); height: 45px; align-items: center; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px calc(100% / var(--minggu))); }
+.n .pita i { grid-row: 1; height: 26px; padding: 0 8px; font-style: normal; font-size: 14px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--cmp-fill); color: var(--ink); }
+.n .pita i.kita { background: var(--ink); color: var(--paper); font-weight: 600; }
+
+.n .balik { flex: 1 1 320px; display: flex; align-items: flex-start; gap: 16px; }
+:root .n .balik .ikon { width: 44px; min-height: 44px; }
+.n .tumpuk { display: grid; gap: 20px; }
+:root .n textarea:not([type=radio]) { display: block; min-height: 66px; padding: 9px 12px; resize: vertical; }
+:root .n input[type=color] { padding: 6px; }
+:root .n img.tinjau { max-height: 330px; }
+.n .atur { display: grid; grid-template-columns: auto 170px 170px auto minmax(0, 1fr); gap: 12px 32px; align-items: end; border: solid var(--rule); border-width: 1px 0; padding: 14px 0 16px; }
+
+/* ---------- Report ---------- */
+.n .ringkas { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
+.n .besar { font: 600 56px/1 var(--serif); letter-spacing: -.015em; font-variant-numeric: lining-nums proportional-nums; }
+.n .besar small { font: 400 18px/1.4 var(--sans); letter-spacing: 0; color: var(--ink-2); margin-left: 10px; }
+.n .bagi { display: flex; gap: 2px; height: 16px; margin: 18px 0 12px !important; }
+.n .bagi i { background: var(--ink); min-width: 3px; }
+.n .bagi .b { background: var(--cmp); }
+.n .bagi .c { background: repeating-linear-gradient(45deg, var(--ink-3) 0 2px, var(--paper) 2px 5px); box-shadow: inset 0 0 0 1px var(--ink-3); }
+.n .kunci { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.n .kunci span { white-space: nowrap; }
+.n .kunci i { display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -1px; background: var(--ink); }
+.n .kunci .b { background: var(--cmp); }
+.n .kunci .c { background: repeating-linear-gradient(45deg, var(--ink-3) 0 2px, var(--paper) 2px 5px); box-shadow: inset 0 0 0 1px var(--ink-3); }
+.n .angka div { display: flex; justify-content: space-between; gap: 24px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.n .angka div:first-child { border-top: 1px solid var(--ink); }
+.n .angka dd { font: 600 20px/1.3 var(--serif); }
+.n .def { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
+.n .def div { display: grid; grid-template-columns: 132px 1fr; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.n .def dt { font-weight: 600; }
+.n .def dd { color: var(--ink-2); max-width: 62ch; }
+.n .hp { display: none; }
+.n .rapat { margin-top: 0; }
+:root .n .catatan { margin-top: 16px; max-width: 78ch; }
+.n .judul .sub + button { margin-top: 20px; }
+/* Fixed columns: choosing another placement moves no column. */
+.n .lap { table-layout: fixed; }
+.n .lap th:first-child { width: 12%; }
+
+/* ---------- Dialogs ---------- */
+.n .dlg::backdrop { background: #16151366; }
+.n .dlg { position: fixed; inset: 0; margin: 2.5vh auto auto; color: inherit; width: min(720px, 92vw); max-width: none; max-height: 95vh; overflow: auto; padding: 24px 28px 28px; background: var(--paper); border: 1px solid var(--ink); border-top-width: 3px; }
+.n .dlg > form > * + * { margin-top: 20px !important; }
+.n .dlg .kepala { margin-bottom: 0; }
+/* The form keeps the height of its longest kind, so changing Jenis never moves the buttons under it. */
+.n .dlg .materi { align-content: start; min-height: 558px; }
+.n .dlg .kaki { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.n .dlg .kaki .ket { flex: 1; padding-right: 8px; line-height: 1.4; }
+:root .n .dlg h3 { font-size: 18px; }
+.n .syarat + .sub { margin-top: 12px; }
+.n .tinjau { width: 100%; aspect-ratio: 2; object-fit: cover; display: block; background: var(--ink); }
+.n .suara-besar { display: flex; align-items: center; gap: 16px; padding: 18px; background: var(--ink); color: var(--paper); }
+:root .n .suara-besar button { width: 48px; min-height: 48px; padding: 0; border-color: var(--paper); color: var(--paper); }
+:root .n .suara-besar button:hover:not(:disabled) { background: var(--ink-2); }
+.n .suara-besar .garis-putar { flex: 1; height: 4px; background: var(--ink-3); }
+.n .garis-putar i { display: block; width: 0; height: 100%; background: var(--paper); }
+.n .warna { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.n .warna i { display: inline-block; width: 20px; height: 20px; margin-right: 8px; vertical-align: -4px; border: 1px solid var(--cmp); }
+:root .n .syarat { padding-left: 20px; margin: 16px 0 0; display: grid; gap: 8px; color: var(--ink-2); }
+
+@media (min-width: 1700px) {
+  .n .dlg .materi { min-height: 570px; }
+  :root .n, :root .n :is(button, input:not([type=radio]), select) { font-size: 17px; }
+  .n .hal { padding: 0 56px 56px; }
+}
+@media (max-width: 760px) {
+  .n .atur { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .n .atur > :first-child { grid-column: 1 / -1; }
+  .n .geser { overflow-x: auto; }
+  .n .geser table { min-width: 760px; }
+  .n .hal { padding: 0 20px 40px; }
+  :root .n h1 { font-size: 30px; }
+  .n .mast a b { font-size: 24px; }
+  .n .ringkas, .n .def, .n .dua { grid-template-columns: minmax(0, 1fr); }
+  .n .besar { font-size: 48px; }
+  .n .besar small { display: block; margin: 8px 0 0; }
+  .n .kunci { display: grid; }
+  .n .def div { grid-template-columns: 1fr; gap: 2px; padding: 12px 0; }
+  .n .judul .btn-csv { width: 100%; }
+  .n .lap th:first-child { width: 30%; }
+  .n .lap :is(th, td).d { display: none; }
+  .n .lap :is(th, td) { padding-left: 6px; padding-right: 6px; }
+  .n .lap :is(th, td):first-child { padding-left: 0; }
+  .n .lap :is(th, td):last-child { padding-right: 0; }
+  .n .lap tr:not(:first-child) td { border-bottom: 0; }
+  .n .lap tr.hp { display: table-row; }
+  .n .lap tr.hp td { height: auto; padding: 0 0 12px; color: var(--ink-2); border-bottom: 1px solid var(--rule) !important; }
+  .n .lap tbody tr:not(.hp):not(.total) td { border-bottom: 0; }
+}
