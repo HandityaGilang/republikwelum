@@ -1,4 +1,4 @@
-import {housingMap,addresses,vacancies,occupied} from './housing-map.js'
+import {housingMap,addresses,sites,vacancies,occupied} from './housing-map.js'
 import {plots,buildings,buildHouse} from './housing.js'
 import {T} from './engine.js'
 import {allowed,arrived,onChange,online,refreshTaken,state,takeHome} from './online.js'
@@ -6,6 +6,7 @@ import {allowed,arrived,onChange,online,refreshTaken,state,takeHome} from './onl
 const styles=['Limasan','Pelana','Minimalis']
 const kinds=['Rumah','Kos','Apartemen']
 const details=['Kamar tidur, ruang keluarga, dapur dan ruang untuk meja makan','Satu kamar dengan tempat tidur, lemari dan kursi','Studio dengan area tidur, sofa dan dapur kecil']
+const liveDetails=['Rumah dengan kamar tidur, ruang keluarga, dapur, dan ruang makan.','Satu kamar berisi tempat tidur, lemari, dan kursi.','Studio dengan area tidur, sofa, dan dapur kecil.']
 const key='welum.hunian.v1'
 const $=id=>document.getElementById(id)
 const units=buildings.flatMap(b=>addresses(b).map(name=>({...b,name})))
@@ -50,8 +51,9 @@ export function watchHome(home,moved){
   if(now?.address!==home?.address||now?.moveId!==home?.moveId)moved()
  })
 }
-export function residences({panel,visit,enter,moved,camera,focus,finish}){
+export function residences({panel,visit,enter,moved,camera,focus,finish,notify,full}){
  let owned=null,hit
+ const content=$('content')
  function restore(){
   const data=myHome()
   if(!data||owned)return
@@ -74,7 +76,11 @@ export function residences({panel,visit,enter,moved,camera,focus,finish}){
   if(online){
    // The answer may come late: never open over the avatar editor, a bus ride or an ended session.
    const late=()=>!arrived()||$('studio').open||document.body.classList.contains('riding')
-   refreshTaken().then(()=>{if(!late())map.start()},()=>{
+   refreshTaken().then(()=>{
+    if(late())return
+    if(sites.some(site=>vacancies(site,occupied(owned)).length))map.start()
+    else full()
+   },()=>{
     if(!late())panel('<h2>Hunian</h2><p>Data hunian belum bisa dimuat. Coba lagi sebentar lagi.</p>')
    })
    return
@@ -98,7 +104,89 @@ export function residences({panel,visit,enter,moved,camera,focus,finish}){
  function checkAvailable(site,choice,current){
   if(!vacancies(site,occupied(current)).includes(choice.unit))throw Error('occupied')
  }
+ // Online: the dialogs of the live city. lost is a room another resident took a moment ago.
+ const say=unit=>{
+  const [site,room]=unit.split(' · ')
+  return room?site+', '+(site.startsWith('Kos')?'kamar ':'unit ')+room:'Kavling '+site
+ }
+ const offlineText='karena koneksi terputus. Coba sekali lagi.'
+ function chooseOnline(site,lost=null){
+  const kind=site.kind?kinds.indexOf(site.kind):0,word=['kavling','kamar','unit'][kind]
+  const rooms=vacancies(site,occupied(owned)),next=rooms.find(name=>name>lost)??rooms[0]
+  if(!rooms.length&&!lost){map.refresh();return}
+  const room=name=>name.split(' · ')[1]
+  const lead=!lost?liveDetails[kind]+(kind?' Masih kosong '+rooms.length+' dari '+addresses(site).length+' '+word+'.':''):
+   !kind?'Kavling ini baru saja diambil warga lain. Pilih kavling lain di peta, ya.':
+   rooms.length?word[0].toUpperCase()+word.slice(1)+' '+room(lost)+' baru saja diambil warga lain, jadi kami pilihkan '+word+' '+room(next)+' yang masih kosong.':
+   'Kamar terakhir di '+site.name+' baru saja diambil warga lain. Pilih tempat lain di peta, ya.'
+  panel('<div class="rw"><h2 tabindex="-1">'+(kind?site.name:'Kavling '+site.name)+'</h2><p class="lead three'+(lost?' err" role="alert':'')+'" id="homeLead">'+lead+'</p>'+
+   (!rooms.length?'':kind?'<div class="field"><label for="freeUnit">'+(kind===1?'Kamar':'Unit')+' kosong</label><select id="freeUnit">'+rooms.map(name=>'<option value="'+name+'"'+(name===next?' selected':'')+'>'+(kind===1?'Kamar ':'Unit ')+room(name)+'</option>').join('')+'</select></div>':
+   '<div class="field"><label for="homeDesign">Desain rumah</label><select id="homeDesign">'+styles.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')+'</select></div>')+
+   (rooms.length?'<button class="act" id="takeHome">'+(owned?'Pindah ke sini':kind?'Tempati '+word+' ini':'Bangun rumah di sini')+'</button>':'')+
+   '<button class="alt" id="toMap">Kembali ke peta</button></div>')
+  content.querySelector('h2').focus()
+  $('toMap').onclick=()=>{$('popup').close();map.refresh()}
+  if(!rooms.length)return
+  $('takeHome').onclick=async()=>{
+   const choice={kind,type:kind?0:+$('homeDesign').value,unit:kind?$('freeUnit').value:rooms[0]}
+   if(owned){moveOnline(choice);return}
+   $('takeHome').disabled=true
+   try{
+    await locked(async()=>{
+     if(myHome())throw Error('changed')
+     await takeHome(choice.unit)
+     keep(choice)
+     restore()
+    })
+   }catch(e){
+    if(!$('takeHome'))return
+    if(isTaken(e)){chooseOnline(site,choice.unit);return}
+    $('homeLead').className='lead three err';$('homeLead').setAttribute('role','alert')
+    $('homeLead').textContent='Pilihan hunianmu belum tersimpan '+offlineText
+    $('takeHome').disabled=false
+    return
+   }
+   map.stop();$('popup').close()
+   notify(say(choice.unit)+(kind?',':'')+' sekarang jadi hunianmu.',6000)
+  }
+ }
+ function moveOnline(choice){
+  const from=say(owned.unit),name=from.split(',')[0],to=say(choice.unit),word=['Kavling','Kamar','Unit'][choice.kind]
+  panel('<div class="rw"><h2 tabindex="-1">Pindah ke sini?</h2><dl class="route"><dt>Dari</dt><dd>'+from+'</dd><dt>Ke</dt><dd>'+to+'</dd></dl>'+
+   '<p class="lead four" id="homeLead">'+['Rumah lamamu akan dibongkar dan kavlingnya kembali kosong.','Kamar lamamu akan dikosongkan.','Unit lamamu akan dikosongkan.'][owned.kind]+' Semua perabotmu masuk Gudang dan bisa ditata lagi di tempat baru.</p>'+
+   '<button class="act" id="moveGo">Pindah dan simpan perabot</button><button class="alt" id="moveBack">Kembali ke peta</button></div>')
+  content.querySelector('h2').focus()
+  const toMap=()=>{$('popup').close();map.refresh()}
+  $('moveBack').onclick=toMap
+  $('moveGo').onclick=async()=>{
+   $('moveGo').disabled=$('moveBack').disabled=true
+   try{await locked(()=>transfer(choice,()=>takeHome(choice.unit)))}catch(e){
+    if(!$('moveGo'))return
+    const taken=isTaken(e)
+    $('homeLead').className='lead four err';$('homeLead').setAttribute('role','alert')
+    $('homeLead').textContent='Kamu tetap tinggal di '+name+'. '+(taken?(choice.kind?word+' '+choice.unit.split(' · ')[1]:to)+' baru saja ditempati warga lain, jadi pilih '+word.toLowerCase()+' lain di peta.':'Perpindahan belum berhasil '+offlineText)
+    $('moveGo').disabled=$('moveBack').disabled=false
+    if(!taken)return
+    $('moveGo').textContent='Pilih '+word.toLowerCase()+' lain';$('moveGo').onclick=toMap
+    $('moveBack').textContent='Tetap di '+name;$('moveBack').onclick=()=>{map.stop();$('popup').close()}
+    return
+   }
+   moved()
+  }
+ }
+ const locked=fn=>navigator.locks?navigator.locks.request(key,fn):fn()
+ async function transfer(choice,take){
+  const next=resolve(choice),current=myHome()
+  if(current?.address!==owned.address||current.moveId!==owned.moveId)throw Error('changed')
+  await take(current)
+  // The starter furniture is nested by size. Keep the largest set acquired.
+  const kit=Math.max(current.kit||0,[3,1,2][current.kind],[3,1,2][next.kind])
+  const moveId=crypto.randomUUID?.()??crypto.getRandomValues(new Uint32Array(4)).join('-')
+  keep({...choice,kit,moveId})
+  localStorage.removeItem(roomKey(current))
+ }
  function choose(site){
+  if(online){chooseOnline(site);return}
   const kind=site.kind?kinds.indexOf(site.kind):0
   const free=vacancies(site,occupied(owned))
   if(!free.length){map.refresh();return}
@@ -109,7 +197,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish}){
    (kind?'<label>'+label+' tersedia<select id="unit">'+free.map((name,i)=>'<option value="'+i+'">'+label+' '+name.split(' · ')[1]+'</option>').join('')+'</select></label>':
    '<label>Desain rumah<select id="design">'+styles.map((s,i)=>'<option value="'+i+'">Tipe '+'ABC'[i]+' · '+s+'</option>').join('')+'</select></label>')+
    '<button id="assign">'+(owned?'Tinjau perpindahan':kind?'Pilih dan tempati':'Bangun dan tempati')+'</button><button id="backMap">Kembali ke peta</button>'+
-   '<p id="housingStatus" role="status">'+(owned?'Hunian sekarang · '+owned.address:online?'Setiap warga punya satu hunian.':'Satu hunian per profil browser. Pilihan tersimpan di perangkat ini.')+'</p></div>')
+   '<p id="housingStatus" role="status">'+(owned?'Hunian sekarang · '+owned.address:'Satu hunian per profil browser. Pilihan tersimpan di perangkat ini.')+'</p></div>')
   $('backMap').onclick=()=>{$('popup').close();map.refresh()}
   $('assign').onclick=async()=>{
    const choice={kind,type:kind?0:+$('design').value,unit:free[kind?+$('unit').value:0]}
@@ -118,18 +206,16 @@ export function residences({panel,visit,enter,moved,camera,focus,finish}){
    const claim=async()=>{
     const current=myHome()
     if(current)throw Error('changed')
-    if(online)await takeHome(choice.unit)
-    else checkAvailable(site,choice,current)
+    checkAvailable(site,choice,current)
     keep(choice)
     restore()
     if(!owned)throw Error('storage')
    }
    try{
-    if(navigator.locks)await navigator.locks.request(key,claim)
-    else await claim()
+    await locked(claim)
     map.stop();show()
    }catch(e){
-    $('housingStatus').textContent=isTaken(e)?'Sudah terisi. Kembali ke peta untuk memilih lokasi lain.':online?'Hunian belum tersimpan. Periksa koneksi, lalu coba lagi.':'Hunian belum tersimpan. Periksa penyimpanan browser.'
+    $('housingStatus').textContent=isTaken(e)?'Sudah terisi. Kembali ke peta untuk memilih lokasi lain.':'Hunian belum tersimpan. Periksa penyimpanan browser.'
     $('assign').disabled=false
    }
   }
@@ -145,22 +231,8 @@ export function residences({panel,visit,enter,moved,camera,focus,finish}){
   $('confirmMove').onclick=async()=>{
    $('confirmMove').disabled=true
    $('cancelMove').disabled=true
-   const transfer=async()=>{
-    const current=myHome()
-    if(current?.address!==owned.address||current.moveId!==owned.moveId)throw Error('changed')
-    if(online)await takeHome(choice.unit)
-    else checkAvailable(site,choice,current)
-    // The starter furniture is nested by size. Keep the largest set acquired.
-    const kit=Math.max(current.kit||0,[3,1,2][current.kind],[3,1,2][next.kind])
-    const moveId=crypto.randomUUID?.()??crypto.getRandomValues(new Uint32Array(4)).join('-')
-    keep({...choice,kit,moveId})
-    localStorage.removeItem(roomKey(current))
-   }
-   try{
-    if(navigator.locks)await navigator.locks.request(key,transfer)
-    else await transfer()
-   }catch(e){
-    $('housingStatus').textContent=isTaken(e)?'Sudah terisi. Batalkan dan pilih lokasi lain.':online?'Perpindahan gagal. Periksa koneksi, lalu coba lagi.':'Perpindahan gagal. Periksa penyimpanan browser dan muat ulang.'
+   try{await locked(()=>transfer(choice,current=>checkAvailable(site,choice,current)))}catch(e){
+    $('housingStatus').textContent=isTaken(e)?'Sudah terisi. Batalkan dan pilih lokasi lain.':'Perpindahan gagal. Periksa penyimpanan browser dan muat ulang.'
     $('cancelMove').disabled=false
     return
    }
