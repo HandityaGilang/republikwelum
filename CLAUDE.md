@@ -30,7 +30,7 @@ Every script resolves paths from the repo root. Running one from inside `scripts
 
 - **`main` is production. Never commit to it directly**: work on a branch; nothing is pushed
   without the owner's word.
-- **Build, then run the three checks above, after any change to `src/`.** A change to what the
+- **Build, then run `check.mjs`, `check-economy.mjs` and `welum-pilot.mjs` after any change to `src/`.** A change to what the
   player sees also needs a fresh capture from the running game (`scripts/preview/`), looked at.
 - **Models are Three.js geometry in code.** Do not replace existing models with imported files;
   imported glTF is for new brand assets only. Avatars follow `docs/avatar-style.md` (the owner

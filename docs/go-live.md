@@ -16,15 +16,24 @@ Only you:
 - [ ] Legal items (section 4)
 - [ ] A rate card and a one-page media kit; on sponsor posts, Instagram's paid-partnership tool
 
-Order: section 3, then 2 (Meta needs a live HTTPS address), then 1, then 4 before you announce.
+Order: **start Meta's business verification now** (first box of section 1). Then section 3, then 2 (Meta
+needs a live HTTPS address), then the rest of 1, then 4 before you announce.
 
 ## 1. Meta app and the Instagram account
+
+### Business verification (first: the app cannot go Live without it)
+
+- [ ] Verify your business with Meta. Meta's app setup page says the app must be connected to a
+      verified business before you can publish it, and webhooks reach only a Live app. It needs a
+      registered business (for example an NIB); Meta puts it at a few days.
 
 ### Create and connect
 
 - [ ] Make the project's Instagram account a **professional** account and **public**.
 - [ ] Keep a Facebook Page for the project with working support contact details (Meta's developer
       policy asks for one).
+- [ ] Connect the Instagram account to that Page. **(not confirmed)** that the Instagram-login setup
+      needs it.
 - [ ] Create a Meta app of type **Business** and add the Instagram product with **API setup with
       Instagram login**. Steps:
       <https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app>
@@ -81,7 +90,9 @@ first.
 - [ ] Read the logs. If the follow check fails, **everyone is let in** and the log says
       `instagram follow status unknown, sender allowed`. A failed reply logs `instagram send failed`.
 - [ ] If no webhook arrives: developers report that subscribing the linked Facebook Page too made
-      messages arrive (a forum report, not Meta's documentation).
+      messages arrive (a forum report, not Meta's documentation). **(not confirmed)** how: the call is
+      under "Facebook credentials" in
+      <https://developers.facebook.com/documentation/instagram-platform/webhooks/setup>
 - [ ] If it still does not arrive, turn on polling: set `IG_POLL` to `"1"` in
       `server/wrangler.jsonc` and deploy again.
 
@@ -97,7 +108,6 @@ About polling:
 
 Apply while you test; it takes weeks.
 
-- [ ] Business verification (needs a registered business, for example an NIB).
 - [ ] App Review for Advanced Access. Meta's guide for a bot that serves only your own account asks
       for commands it can test and a screen recording:
       <https://developers.facebook.com/documentation/business-messaging/instagram-messaging/app-review/apps-for-your-own-business>
