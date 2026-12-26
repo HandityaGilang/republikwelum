@@ -9,7 +9,8 @@ give the principle, the numbers are ours. Units are world units; the head is 0.7
 - **About 2.3 heads tall when short, 2.5 medium, 2.7 tall**, hair included. Chibi stands between 1.5 and 4. [Clip][Pixune]
 - **One skeleton.** The head and its joints are the same on every body. A body type changes the
   breadth of torso, shoulders and limbs, and does it clearly. [Beatty][Gamasutra]
-- **The head is a rounded cube**; the four face shapes differ only below the eye line. [Reze]
+- **The head is a rounded cube**; the four face shapes differ only below the eye line, and
+  only in front. The back of the skull is shared, so every hairstyle fits every face. [Reze]
 - **Arms hang about ten degrees off the torso**, so the outline shows them from every side. [Valve]
 
 ## Face
