@@ -1,6 +1,8 @@
 import {T,town,group,box,tube,wall,PI} from './engine.js'
 
 const ink=0x212823,steel=0x424c43
+// The kiosk's printed panels but the price strip, as in civic.js boards.
+export const sign=[]
 
 // One shared print sheet for the fascia, menu, cabinet and counter panels.
 function prints(){
@@ -67,6 +69,7 @@ function prints(){
   const geo=new T.PlaneGeometry(w,h),uv=geo.attributes.uv
   for(let i=0;i<4;i++)uv.setXY(i,(u+2+uv.getX(i)*(a-4))/1024,1-(v+2+(1-uv.getY(i))*(b-4))/1024)
   const panel=new T.Mesh(geo,mat);panel.position.set(x,y,z);panel.rotation.y=angle;g.add(panel)
+  if(v!==512)sign.push({at:g,x,y,z,ry:angle,w,h,own:[panel]})
  }
 }
 

@@ -158,6 +158,8 @@ function cup(g,x,y,z,s){
   beam(mug,milk,[.24+.19*Math.sin(a),.26+.145*Math.cos(a),0],[.24+.19*Math.sin(b),.26+.145*Math.cos(b),0],.035)
  }
 }
+// Kopi Lor's name board, as in civic.js boards.
+export const sign=[]
 export function coffeeShop(x,z,name,c,style){
  const small=style==='lor',g=group(town,x,0,z),s=small?.72:1
  g.scale.set(s,s,small?.84:1)
@@ -201,7 +203,8 @@ export function coffeeShop(x,z,name,c,style){
  b(gold,.424,1.53,2.429,.048,.532,.066)
  b(c,0,3.593,1.93,7.38,1.052,1.17)
  b(oak,0,3.079,2.51,7.65,.123,.842)
- label(g,name,bg,'#fff0ce',.42,3.601,2.528,4.57,.817)
+ const board=label(g,name,bg,'#fff0ce',.42,3.601,2.528,4.57,.817)
+ if(small)sign.push({at:g,x:.42,y:3.601,z:2.528,ry:0,w:4.57,h:.817,own:[board]})
  disc(g,0x392d24,-2.428,3.579,2.572,.494,.099)
  cup(g,-2.45,3.311,2.668,1.02)
  b(ink,0,3.963,0,7.63,.23,5.06)

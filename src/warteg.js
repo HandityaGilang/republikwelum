@@ -1,6 +1,8 @@
 import {T,town,group,box,ball,tube,beam,wall,PI} from './engine.js'
 
 const green=0x098449, yellow=0xffde36, charcoal=0x263039
+// The main sign, as in civic.js boards. The second one keeps the warteg's own name.
+export const sign=[]
 function lettering(g,x,w,badge){
  const canvas=document.createElement('canvas')
  canvas.width=1024
@@ -31,6 +33,7 @@ function lettering(g,x,w,badge){
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const m=new T.Mesh(new T.PlaneGeometry(w,1),new T.MeshBasicMaterial({map,transparent:true}))
  m.position.set(x,1.5,2.067);g.add(m)
+ if(!badge)sign.push({at:g,x,y:1.5,z:2.067,ry:0,w,h:1,own:[m]})
 }
 
 function scooter(g){

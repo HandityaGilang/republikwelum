@@ -289,10 +289,13 @@ function halt(x,z,name,angle){
  tube(g,navy,2.5,1.71,.56,.054,3.33)
  sign(g,angle?'01':'BUS',2.5,3.28,.57,1.08,.72,'#175293')
 }
+// Slot id -> the faces a creative can cover: a rectangle inside `at`, and the city's own art it replaces.
+export const boards=new Map()
 function billboard(x,z,n){
  const g=group(G,x,0,z),w=n?8.04:12,lift=n===2?1.65:0
  for(const k of [-1,1]){
-  box(g,navy,k*w*.3,2.64+lift/2,0,.32,5.24+lift,.35)
+  // The post ends just inside the frame: higher up, its edge shows through the face.
+  box(g,navy,k*w*.3,1.99+lift/2,0,.32,3.94+lift,.35)
   wall(x+k*w*.3,z,.44,.44)
   box(g,0xa79783,k*w*.3,.47,0,.78,.91,.8)
  }
@@ -304,8 +307,11 @@ function billboard(x,z,n){
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   poster=new T.Mesh(new T.PlaneGeometry(w,4),new T.MeshBasicMaterial({map}))
  }
+ const faces=[]
+ if(n)boards.set('billboard-'+n,faces)
  for(const k of [0,PI]){
   const f=group(panel,0,6,0,k),bg=n?['','#874b52','#2f587f','#805399','#b6502b'][n]:'#106459'
+  faces.push({at:panel,x:0,y:6,z:k?-.204:.204,ry:k,w,h:4,own:f.children})
   if(poster){const face=poster.clone();face.position.z=.204;f.add(face);continue}
   label(f,n?'RUANG IKLAN  0'+n:'Selamat datang',bg,'#ffdc74',0,.92,.204,w,2.15)
   label(f,n?'PASANG IKLAN DI SINI':'Rakyat Republik Welum',bg,'#fff7db',0,-1.04,.204,w,1.8)
