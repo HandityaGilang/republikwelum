@@ -1,6 +1,7 @@
 import {T} from './engine.js'
 import {plots,buildings} from './housing.js'
 import {addresses,districtOf} from '../shared/addresses.js'
+import {online,state} from './online.js'
 export {addresses}
 
 export const sites=[...plots,...buildings]
@@ -10,7 +11,7 @@ export function vacancies(site,taken){
 }
 export function occupied(home){
  // Local occupancy snapshot excludes the current profile. Never release other residents' units.
- const list=JSON.parse(localStorage.getItem(occupancyKey)||'[]')
+ const list=online?state.taken:JSON.parse(localStorage.getItem(occupancyKey)||'[]')
  if(!Array.isArray(list))throw Error('Invalid occupancy')
  const taken=new Set(list)
  if(home)taken.add(home.unit)
