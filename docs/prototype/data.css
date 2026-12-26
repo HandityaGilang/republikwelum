@@ -23,7 +23,7 @@
 .n .mast a b { font: 700 28px/1 var(--serif); }
 .n .mast a:hover b { text-decoration: underline 2px; text-underline-offset: .15em; }
 .n .mast span, .n .sub { color: var(--ink-2); }
-.n .judul { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 32px; flex-wrap: wrap; padding: 24px 0 20px; }
+.n .judul { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 32px; flex-wrap: wrap; padding: 24px 0; }
 .n .judul .sub { margin-top: 8px; }
 .n .aksi { display: flex; gap: 12px; flex-wrap: wrap; }
 
@@ -57,7 +57,7 @@
 
 /* ---------- Tables ---------- */
 .n .blok { margin-top: 32px; border-top: 3px solid var(--ink); padding-top: 12px; }
-.n .kepala { display: flex; justify-content: space-between; align-items: center; gap: 16px 24px; flex-wrap: wrap; margin-bottom: 16px; }
+.n .kepala { display: flex; justify-content: space-between; align-items: center; gap: 20px 24px; flex-wrap: wrap; margin-bottom: 24px; }
 .n table { width: 100%; border-collapse: collapse; }
 .n th { padding: 4px 12px 8px; text-align: left; vertical-align: bottom; font-weight: 600; color: var(--ink-2); line-height: 1.4; border-bottom: 1px solid var(--ink); }
 .n td { height: 48px; padding: 6px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; line-height: 1.4; }
@@ -122,6 +122,8 @@
 .n .dlg { width: min(720px, 92cqw); max-height: 95cqh; overflow: auto; padding: 24px 28px 28px; background: var(--paper); border: 1px solid var(--ink); border-top-width: 3px; }
 .n .dlg > * + * { margin-top: 20px !important; }
 .n .dlg .kepala { margin-bottom: 0; }
+/* The form keeps the height of its longest kind, so changing Jenis never moves the buttons under it. */
+#d-materi .dua { align-content: start; min-height: 558px; }
 .n .dlg .kaki { display: flex; justify-content: flex-end; gap: 12px; }
 .n .tinjau { width: 100%; aspect-ratio: 2; object-fit: cover; display: block; background: var(--ink); }
 .n .suara-besar { display: flex; align-items: center; gap: 16px; padding: 18px; background: var(--ink); color: var(--paper); }
