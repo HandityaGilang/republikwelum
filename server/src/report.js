@@ -42,10 +42,11 @@ async function report(env,{params,now}){
  return await reportData(env.DB,params.token,now)??fail(404,'not_found')
 }
 
-const COLUMNS=[['Tanggal (WIB)','day'],['Penempatan','slot'],['Impresi','impressions'],['Impresi terlihat','viewable'],
- ['Impresi tidak terlihat','nonviewable'],['Impresi tidak terukur','undetermined'],['Rasio terukur','measuredRate'],
- ['Rasio terlihat','viewableRate'],['Sesi (per hari per slot)','sessions'],['Klik','clicks'],['Pemutaran','played'],
- ['Pemutaran selesai','completed'],['Pemutaran tanpa suara','muted']]
+// The headings are the report page's own terms (server/pages/laporan.js): one name per figure.
+const COLUMNS=[['Tanggal (WIB)','day'],['Penempatan','slot'],['Tayangan','impressions'],['Terlihat','viewable'],
+ ['Tidak terlihat','nonviewable'],['Tidak terukur','undetermined'],['Rasio terukur','measuredRate'],
+ ['Rasio terlihat','viewableRate'],['Sesi unik (per hari per penempatan)','sessions'],['Klik','clicks'],['Diputar','played'],
+ ['Selesai','completed'],['Dibisukan','muted']]
 
 // Every value is a day, a slot id or a number, so none needs quoting. A missing rate is left empty.
 async function csv(request,env,ctx){
