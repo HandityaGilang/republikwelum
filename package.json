@@ -5,15 +5,23 @@
   "scripts": {
     "build": "node build.mjs",
     "build:web": "node build.mjs --web",
+    "dev": "npm run build:web && wrangler dev --config server/wrangler.jsonc",
+    "test:shared": "node --test \"shared/*.test.js\"",
+    "test:server": "vitest run --config server/vitest.config.js",
+    "db:local": "wrangler d1 migrations apply DB --local --config server/wrangler.jsonc",
     "start": "node build.mjs --serve"
   },
   "dependencies": {
-    "three": "0.180.0",
-    "@fontsource/fredoka": "5.3.1"
+    "@fontsource/fredoka": "5.3.1",
+    "jose": "6.3.1",
+    "three": "0.180.0"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
     "esbuild": "0.28.2",
     "playwright": "1.66.1",
-    "sharp": "0.35.6"
+    "sharp": "0.35.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
   }
 }

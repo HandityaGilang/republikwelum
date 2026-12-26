@@ -1,0 +1,16 @@
+# Local development values. Copy to server/.dev.vars (ignored by git). Every value here is fake.
+# The tests read this file too.
+ENVIRONMENT=development
+PUBLIC_ORIGIN=http://localhost:8787
+FOLLOW_REQUIRED=1
+MIN_AGE=18
+IG_HANDLE=welum.contoh
+IG_ACCOUNT_ID=1000000000000000
+IG_GRAPH_BASE=http://localhost:8787/__graph
+IG_POLL=0
+AD_CONTACT=iklan@contoh.invalid
+ACCESS_TEAM_DOMAIN=contoh.cloudflareaccess.com
+ACCESS_AUD=fake-access-audience
+IG_APP_SECRET=fake-app-secret
+IG_VERIFY_TOKEN=fake-verify-token
+IG_ACCESS_TOKEN=fake-access-token

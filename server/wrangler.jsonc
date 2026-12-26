@@ -1,0 +1,31 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "republik-welum",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    // Everything else is served from dist/ without running the Worker, so dist/_headers applies to it.
+    "run_worker_first": ["/api/*", "/webhooks/*", "/ads/*", "/admin", "/admin/*", "/laporan/*", "/__graph/*"]
+  },
+  "d1_databases": [
+    // Replace the zero id with the real one from `wrangler d1 create welum` before the first deploy.
+    { "binding": "DB", "database_name": "welum", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "triggers": { "crons": ["* * * * *"] },
+  // Deployed values. server/.dev.vars overrides them locally; secrets are never listed here.
+  "vars": {
+    "ENVIRONMENT": "production",
+    "PUBLIC_ORIGIN": "",
+    "FOLLOW_REQUIRED": "1",
+    "MIN_AGE": "18",
+    "IG_HANDLE": "",
+    "IG_ACCOUNT_ID": "",
+    "IG_GRAPH_BASE": "https://graph.instagram.com",
+    "IG_POLL": "0",
+    "AD_CONTACT": "",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+}
