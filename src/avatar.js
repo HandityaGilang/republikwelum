@@ -87,7 +87,7 @@ const cheek=[[0,-.264],[.17,-.256],[.31,-.198],[.55,-.17],[.82,-.138],[1.08,-.08
 function beard(H,form,c,off=1){
  const line=[...cheek.slice(1).reverse().map(([a,y])=>[-a,y]),...cheek]
  const grid=[0,.35,.7,1].map(t=>line.map(([a,top])=>{
-  const near=1-Math.abs(a)/1.3,low=Math.max(-.38+.19*(1-near)**3,onFace(form,a,-1)[1])
+  const near=1-Math.abs(a)/1.3,low=Math.max(-.38+.1*(1-near)**3,onFace(form,a,-1)[1])
   return onFace(form,a,top+(low-top)*t,off*(.026+.028*Math.sin(Math.PI*Math.min(1,t*.8)))*(.42+.58*near**.5))
  }))
  H.sheet(c,grid,{thick:.08,from:[0,-.1,0],limit:.5})
