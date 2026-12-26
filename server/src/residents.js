@@ -1,7 +1,7 @@
-// Entry from a login link, the resident's own account.
+// Entry from a login link, the resident's own account, and the public resident search.
 // ctx.resident and the table rows hold igsid and birth_year: build every response field by field.
 import {fail,json,readJson} from './http.js'
-import {newToken,peekLink,spendStatement} from './links.js'
+import {hashToken,newToken,peekLink,spendStatement} from './links.js'
 import {clearedCookie,cookieFor,sessionStatement} from './sessions.js'
 import {formatKtw,STEP_MS,ticketFor,ticketStatement} from './queue.js'
 import {cleanName,nameKey,nameProblem} from '../../shared/names.js'
@@ -9,6 +9,8 @@ import {ageProblem} from '../../shared/age.js'
 
 export const CONSENT_VERSION='2026-12-27'
 const DEPARTURES_AHEAD=8
+const SEARCHES_PER_MINUTE=30
+const MINUTE_MS=60000
 
 // An unreadable setting must not let every age through.
 export const minAge=env=>Number(env.MIN_AGE)||18
@@ -94,9 +96,28 @@ async function remove(request,env,{resident}){
  return json({ok:true},200,{'Set-Cookie':clearedCookie()})
 }
 
+async function search(request,env,{url,now}){
+ const address=await hashToken(request.headers.get('CF-Connecting-IP')??'local')
+ const {n}=await env.DB.prepare(`INSERT INTO rate (key,bucket,n) VALUES (?1,?2,1)
+  ON CONFLICT (key,bucket) DO UPDATE SET n=n+1 RETURNING n`).bind('search:'+address,Math.floor(now/MINUTE_MS)).first()
+ if(n>SEARCHES_PER_MINUTE)fail(429,'slow_down')
+ const query=nameKey(url.searchParams.get('q')??'')
+ const length=[...query].length
+ if(length<2)return json({residents:[]})
+ const {results}=await env.DB.prepare(`SELECT name,ktw,arrived_at FROM residents
+  WHERE arrived_at IS NOT NULL AND substr(name_key,1,?2)=?1 ORDER BY name_key LIMIT 20`).bind(query,length).all()
+ // district stays null until shared/addresses.js supplies districtOf.
+ return json({residents:results.map(row=>({name:row.name,ktw:formatKtw(row.ktw),arrivedAt:row.arrived_at,district:null}))})
+}
+
+export async function cleanupSearches(db,now){
+ await db.prepare("DELETE FROM rate WHERE key LIKE 'search:%' AND bucket<?1").bind(Math.floor(now/MINUTE_MS)).run()
+}
+
 export const routes=[
  {method:'POST',path:'/api/entry/open',handler:open},
  {method:'POST',path:'/api/entry/register',handler:register},
  {method:'GET',path:'/api/me',auth:'session',handler:me},
- {method:'DELETE',path:'/api/me',auth:'session',handler:remove}
+ {method:'DELETE',path:'/api/me',auth:'session',handler:remove},
+ {method:'GET',path:'/api/residents',handler:search}
 ]
