@@ -7,6 +7,9 @@ import interview from '../assets/audio/Mikrofonnya-Sudah-Nyala-2.json' with {typ
 import {radioHost,radioGuest} from './tokoh.js'
 
 const $=id=>document.getElementById(id)
+// Set by ads.js, online only. spot: the placement to air after the presenter's break.
+// count(id,kind) answers whether counting is on, so an uncounted start never gets a counted end.
+export const sponsor={spot:null,count:()=>false}
 
 // RMS levels in 25 ms windows. Follow the media clock through pauses and seeks.
 export function opening(t,levels=soloLevels){
@@ -96,6 +99,8 @@ export function station(tracks,notify,panel,renderer,icon){
  }
  const dj=presenter(renderer,voice)
  let index=0,speaking=false,resume=false,currentProgram
+ // airing: the spot on air, {ad, started, counted}. inBreak: this presenter break was opened by the song count.
+ let airing=null,inBreak=false
  const key='welum.fm.settings'
  let auto=true,completed=0
  try{auto=JSON.parse(localStorage.getItem(key))?.auto!==false}catch{}
@@ -105,6 +110,15 @@ export function station(tracks,notify,panel,renderer,icon){
   $('skipDj').hidden=!speaking
  }
  const active=()=>speaking?voice:music
+ const audible=()=>!voice.muted&&voice.volume>0
+ function showSpot(){
+  const left=Math.ceil(voice.duration-voice.currentTime)
+  $('radio').classList.toggle('spot',!!airing)
+  $('fmTicker').textContent=!airing?'99.9 Welum FM':left>=0?'Iklan '+left+' detik':'Iklan'
+  const heard=!!airing?.started&&!voice.paused&&audible()
+  if(heard&&$('adSpot').hidden)$('adSpot').querySelector('b').textContent=airing.ad.brand
+  $('adSpot').hidden=!heard
+ }
  function show(){
   const a=active()
   for(const [id,image,label] of [['listen',a.paused?'play':'pause',a.paused?'Putar radio':'Jeda radio'],['mute',a.muted?'muted':'sound',a.muted?'Aktifkan suara':'Bisukan radio']]){
@@ -112,6 +126,7 @@ export function station(tracks,notify,panel,renderer,icon){
   }
   $('radio').classList.toggle('playing',!a.paused)
   $('mute').setAttribute('aria-pressed',a.muted)
+  showSpot()
   debugStatus()
  }
  const gestures=['pointerdown','keydown','touchend','click']
@@ -127,19 +142,19 @@ export function station(tracks,notify,panel,renderer,icon){
     for(const type of gestures)document.addEventListener(type,unlock,true)
     show();return
    }
-   notify('Siaran belum bisa diputar. Coba lagi.')
+   if(!airing)notify('Siaran belum bisa diputar. Coba lagi.')
    if(a===voice&&speaking)finish()
    show()
   })
  }
  function finish(){
   if(!speaking)return
-  speaking=false;dj.hide();voice.pause()
+  speaking=false;airing=null;inBreak=false;dj.hide();voice.pause()
   if(resume)play(music)
   show()
  }
- function speak(shouldResume,program){
-  currentProgram=program
+ function speak(shouldResume,program,ad){
+  currentProgram=program;airing=ad?{ad}:null;inBreak=false
   resume=shouldResume;music.pause();voice.pause();dj.hide()
   speaking=true
   voice.src=program.src
@@ -153,11 +168,26 @@ export function station(tracks,notify,panel,renderer,icon){
   if(auto&&++completed===3){
    completed=0
    speak(true,randomProgram())
+   inBreak=true
   }else play(music)
   show()
  }
- voice.onended=finish
- voice.onplaying=()=>{if(speaking&&!voice.paused)dj.display(currentProgram)}
+ voice.onended=()=>{
+  if(airing?.counted)sponsor.count(airing.ad.id,'completed')
+  const ad=inBreak&&sponsor.spot
+  if(ad)speak(resume,{src:ad.file},ad)
+  else finish()
+ }
+ voice.onplaying=()=>{
+  if(!speaking||voice.paused)return
+  if(!airing){dj.display(currentProgram);return}
+  if(!airing.started){
+   airing.started=true
+   airing.counted=sponsor.count(airing.ad.id,audible()?'played':'muted')&&audible()
+  }
+  showSpot()
+ }
+ voice.ontimeupdate=()=>{if(airing)showSpot()}
  for(const a of [voice,music]){
   a.onplay=show
   a.onpause=()=>{if(a===voice&&voice.paused)dj.hide();show()}
