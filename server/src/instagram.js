@@ -178,6 +178,24 @@ export async function pollConversations(env,now){
 // Development only. The pretend sender's follow answer stays in memory: no table holds it.
 const pretendFollows=new Map()
 
+async function pretendDm(request,env,ctx){
+ const {igsid,text,follows=true}=await readJson(request)
+ if(typeof igsid!=='string'||!igsid||typeof text!=='string')fail(400,'bad_request')
+ pretendFollows.set(igsid,follows!==false)
+ const raw=JSON.stringify({object:'instagram',entry:[{id:env.IG_ACCOUNT_ID,time:ctx.now,messaging:[
+  {sender:{id:igsid},recipient:{id:env.IG_ACCOUNT_ID},timestamp:ctx.now,message:{mid:'dev.'+crypto.randomUUID(),text}}]}]})
+ const headers={'Content-Type':'application/json'}
+ if(env.IG_APP_SECRET)headers['X-Hub-Signature-256']=signatureOf(raw,env.IG_APP_SECRET)
+ await receive(new Request(new URL(WEBHOOK_PATH,ctx.url),{method:'POST',headers,body:raw}),env,ctx)
+ return json({ok:true})
+}
+
+async function outbox(request,env,{url}){
+ const {results}=await env.DB.prepare('SELECT payload,at FROM dev_outbox WHERE igsid=?1 ORDER BY id DESC')
+  .bind(url.searchParams.get('igsid')??'').all()
+ return json({replies:results.map(row=>({at:row.at,message:JSON.parse(row.payload)}))})
+}
+
 // Stands in for graph.instagram.com. IG_GRAPH_BASE points here in tests and local runs.
 async function standIn(request,env,{url,now}){
  const path=url.pathname.split('/').slice(3).join('/')
@@ -196,6 +214,8 @@ async function standIn(request,env,{url,now}){
 export const routes=[
  {method:'GET',path:WEBHOOK_PATH,handler:verify},
  {method:'POST',path:WEBHOOK_PATH,handler:receive},
+ {method:'POST',path:'/api/dev/dm',auth:'dev',handler:pretendDm},
+ {method:'GET',path:'/api/dev/outbox',auth:'dev',handler:outbox},
  {method:'GET',path:'/__graph/*',auth:'dev',handler:standIn},
  {method:'POST',path:'/__graph/*',auth:'dev',handler:standIn}
 ]

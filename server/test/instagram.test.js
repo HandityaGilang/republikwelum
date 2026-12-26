@@ -221,3 +221,25 @@ describe('polling',()=>{
   await expect(poll(NOW)).resolves.toBeUndefined()
  })
 })
+
+describe('development simulator',()=>{
+ const post=(body,vars)=>call('/api/dev/dm',{method:'POST',body:JSON.stringify(body)},vars)
+ it('runs a pretend DM through the webhook and shows the replies, newest first',async()=>{
+  expect((await post({igsid:'sim',text:'MASUK',follows:false})).status).toBe(200)
+  expect((await post({igsid:'sim',text:'MASUK'})).status).toBe(200)
+  const {replies}=await (await call('/api/dev/outbox?igsid=sim')).json()
+  expect(replies).toHaveLength(2)
+  expect(replies[0].message.attachment.payload.buttons[0].url).toContain('/masuk?t=')
+  expect(JSON.stringify(replies[1])).not.toContain('/masuk?t=')
+ })
+ it('does not exist outside development',async()=>{
+  for(const ENVIRONMENT of ['production','',undefined]){
+   const vars={ENVIRONMENT}
+   expect((await post({igsid:'prod',text:'MASUK'},vars)).status).toBe(404)
+   expect((await call('/api/dev/outbox?igsid=sim',undefined,vars)).status).toBe(404)
+   expect((await call('/__graph/v27.0/me/messages',{method:'POST',body:'{"recipient":{"id":"prod"},"message":{}}'},vars)).status).toBe(404)
+   expect((await call('/__graph/v27.0/prod?fields=is_user_follow_business',undefined,vars)).status).toBe(404)
+  }
+  expect(await sent('prod')).toHaveLength(0)
+ })
+})
