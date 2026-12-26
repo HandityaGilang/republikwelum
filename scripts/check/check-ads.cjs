@@ -67,10 +67,12 @@ async function seed(slot){
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--user-agent='+userAgent]})
   async function session(){
    const context=await browser.newContext({viewport:{width:640,height:400}}),page=await context.newPage()
+   await context.route('https://tehwalang.example/**',route=>route.fulfill({body:'ok'}))
    const sent=[]
    page.on('pageerror',error=>sent.push('page error: '+error.message))
    page.on('response',response=>{if(response.url().endsWith('/api/ads/events'))sent.push(response.status())})
    page.posted=()=>page.waitForResponse(response=>response.url().endsWith('/api/ads/events'),{timeout:POST_MS*3})
+   page.nextPost=()=>page.waitForTimeout(POST_MS+3000) // Long enough for whatever is counted by now to have been posted.
    page.setDefaultTimeout(60000)
    await page.goto(origin)
    await page.waitForFunction(()=>!document.getElementById('wait'))
@@ -80,9 +82,17 @@ async function seed(slot){
   }
   const travel=(page,to)=>page.evaluate(to=>{document.getElementById('area').click();document.querySelector('#places [data-loc="'+to+'"]').click()},to)
   const face=page=>travel(page,29)
-  const drag=async(page,button,dx,dy)=>{
-   await page.mouse.move(320,200);await page.mouse.down({button})
-   await page.mouse.move(320+dx,200+dy,{steps:4});await page.mouse.up({button})
+  const drag=async(page,button,dx,dy,x=320,y=200)=>{
+   await page.mouse.move(x,y);await page.mouse.down({button})
+   await page.mouse.move(x+dx,y+dy,{steps:4});await page.mouse.up({button})
+  }
+  // The board fills the middle of the window; its card opens on a tap, and its button leads to the brand.
+  async function follow(page,button,clicks){
+   await page.mouse.click(320,190)
+   await page.click('#adLink',{button})
+   await page.nextPost()
+   assert.equal((await call('/api/report/'+token)).totals.clicks,clicks,button+' click')
+   console.log('OK the card button,',button+':',clicks,'clicks so far')
   }
   async function expect(title,impressions,viewable,report=token){
    const {totals}=await call('/api/report/'+report)
@@ -96,6 +106,7 @@ async function seed(slot){
   await s.page.waitForTimeout(2000)
   await posted
   await expect('facing the board for two seconds',1,1)
+  await follow(s.page,'left',1)
   await s.context.close()
 
   s=await session();posted=s.page.posted()
@@ -106,6 +117,7 @@ async function seed(slot){
   await drag(s.page,'left',0,180);await drag(s.page,'left',0,120)
   await s.page.waitForTimeout(2500)
   await posted
+  await s.page.nextPost()
   await expect('steep and far',2,1)
   await s.context.close()
 
@@ -113,6 +125,25 @@ async function seed(slot){
   await s.page.waitForTimeout(POST_MS+2000)
   assert.deepEqual(s.sent,[],'nothing to send')
   await expect('never on screen',2,1)
+  // A headless page is never really hidden, so the page is told that it is.
+  const hide=hidden=>s.page.evaluate(hidden=>{
+   Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden})
+   document.dispatchEvent(new Event('visibilitychange'))
+  },hidden)
+  await hide(true)
+  await face(s.page)
+  await s.page.nextPost()
+  assert.deepEqual(s.sent,[],'nothing to send while hidden')
+  await expect('facing the board, page hidden',2,1)
+  // The game's own notice, stretched over four of the grid's five columns: the pointer passes through it.
+  await s.page.evaluate(()=>{note.style.cssText='display:block;inset:0 auto 0 0;width:420px;max-width:none;transform:none'})
+  assert(await s.page.evaluate(()=>document.elementFromPoint(320,190).matches('#map canvas')),'the notice lets the pointer through')
+  await hide(false)
+  await s.page.nextPost()
+  await expect('under a notice',3,1)
+  await s.page.evaluate(()=>{note.style.cssText=''})
+  await s.page.nextPost()
+  await expect('the notice gone',3,2)
   await s.context.close()
 
   s=await session();posted=s.page.posted()
@@ -128,7 +159,8 @@ async function seed(slot){
   posted=s.page.posted()
   await face(s.page)
   await posted
-  await expect('one session looking twice',3,2)
+  await expect('one session looking twice',4,3)
+  await follow(s.page,'middle',2)
   assert(s.sent.every(status=>status===200),'every post accepted: '+s.sent)
 
   // The regular posts never get through here, so only the page-hide send can deliver.
@@ -138,25 +170,23 @@ async function seed(slot){
   await s.page.waitForTimeout(5000)
   await s.page.goto('about:blank')
   await s.page.waitForTimeout(1000)
-  await expect('leaving with everything unsent',4,3)
+  await expect('leaving with everything unsent',5,4)
   await s.context.close()
 
-  // Billboard 3 from a low camera stands behind a building with a sixth of it showing; from higher up it is clear.
-  s=await session();posted=s.page.posted()
-  await travel(s.page,21)
-  await s.page.waitForTimeout(2500)
-  await drag(s.page,'right',-73,-95)
-  await s.page.waitForTimeout(2500)
-  for(let i=0;i<2;i++)await drag(s.page,'left',-190,61)
-  await posted
-  await s.page.waitForTimeout(POST_MS+2000)
-  await expect('behind a building',1,0,behind)
-  posted=s.page.posted()
-  await drag(s.page,'right',0,80)
+  // The view is parallel, so from this angle a building hides all of billboard 3 wherever the camera stands. The angle
+  // is set first, from a place where the board is outside the window.
+  s=await session()
+  await travel(s.page,20)
   await s.page.waitForTimeout(1500)
-  await drag(s.page,'left',0,-150)
-  await s.page.waitForTimeout(3000)
-  await posted
+  await drag(s.page,'right',-40,-98)
+  await s.page.mouse.wheel(0,140)
+  await s.page.waitForTimeout(1500)
+  for(let i=0;i<5;i++)await drag(s.page,'left',-270,0,450,150)
+  await s.page.nextPost()
+  assert.deepEqual(s.sent,[],'nothing to send')
+  await expect('behind a building',0,0,behind)
+  await drag(s.page,'right',0,80,450,150)
+  await s.page.nextPost()
   await expect('the same board, clear',1,1,behind)
   await s.context.close()
 
@@ -167,18 +197,22 @@ async function seed(slot){
   for(let i=0;i<5;i++)await drag(s.page,'left',22,168)
   await posted
   await s.page.waitForTimeout(POST_MS+2000)
-  await expect('steep but near',5,3)
+  await expect('steep but near',6,4)
   await s.context.close()
 
-  for(const [title,muted,counts] of [['a spot heard to its end',false,[1,1,0]],['a muted spot',true,[1,1,1]]]){
+  for(const [title,muted,counts] of [['a spot heard to its end','',[1,1,0]],['a spot muted for a moment','midway',[2,1,0]],['a muted spot','before',[2,1,1]]]){
    s=await session()
-   if(muted)await s.page.click('#mute')
+   if(muted==='before')await s.page.click('#mute')
    // Three songs end, then the presenter's part: the sponsored spot is next.
    for(const id of ['fmMusic','fmMusic','fmMusic','fmVoice']){
     await s.page.waitForFunction(id=>{const a=document.getElementById(id);return !a.paused&&a.currentTime>.1},id)
     await s.page.evaluate(id=>document.getElementById(id).dispatchEvent(new Event('ended')),id)
    }
    await s.page.waitForFunction(()=>document.getElementById('fmVoice').src.includes('/ads/file/'))
+   if(muted==='midway'){
+    await s.page.waitForFunction(()=>{const a=document.getElementById('fmVoice');return !a.paused&&a.currentTime>1})
+    await s.page.click('#mute');await s.page.waitForTimeout(500);await s.page.click('#mute')
+   }
    await s.page.waitForFunction(()=>!document.getElementById('fmMusic').paused)
    await s.page.waitForTimeout(POST_MS+2000)
    const {totals}=await call('/api/report/'+spot)
