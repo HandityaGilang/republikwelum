@@ -44,7 +44,7 @@ function canopyBoard(g){
  const w=3.2,h=1.1,y=3.42,z=3.36
  box(g,green,0,y,z-.07,w+.16,h+.16,.1)
  for(const k of [-1.2,1.2]){
-  box(g,green,k,2.75,z-.07,.09,.26,.09)
+  box(g,charcoal,k,2.75,z-.07,.09,.26,.09)
   beam(g,charcoal,[k,3.62,z-.1],[k,2.66,2.45],.028)
  }
  sign.push({at:g,x:0,y,z,ry:0,w,h,own:[lettering(g,0,w,false,{y,z,h})]})
