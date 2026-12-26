@@ -58,23 +58,76 @@ function fringe(H,c,low,notch=[],off=.044){
  const at=[-.86,-.6,-.32,-.1,.1,.32,.6,.86]
  lock(H,c,at.map(a=>[a,.3-Math.abs(a)*.07,off]),at.map((a,i)=>[a,low+(notch.includes(i)?.04:0)+(Math.abs(a)>.8?.02:0),off+.004]),off/2)
 }
-// Faceted clumps in rings: large on top, smaller towards the ears.
-function curls(H,c){
- for(const [y,n,s,turn] of [[.32,1,.32,0],[.265,6,.31,.5],[.15,8,.29,0],[0,6,.25,0],[-.12,4,.21,0]])for(let i=0;i<n;i++){
-  // The lower rings leave the face free and run from ear to ear.
-  const a=y>.1?turn+i*tau/n:y>-.1?1.2+i*(tau-2.4)/(n-1):2+i*(tau-4)/(n-1)
-  const q=onHead(n===1?pi:a,y+(y>.1&&Math.cos(a)>.5?.075:0),.012)
-  H.add(new T.DodecahedronGeometry(.5),c,...q,s*1.08,s*.94,s,i*1.3,a,i*.7)
+// One broad curl: a smooth oval dome standing on the hair, `w` wide, `h` long and
+// leaning by `lean`. Domes cut into each other, so every valley is a clean line.
+function puff(H,c,centre,out,w,h,deep,lean=0){
+ const p=new T.Vector3(...centre),o=new T.Vector3(...out).normalize(),n=10
+ const side=new T.Vector3(o.z,0,-o.x).normalize().applyAxisAngle(o,lean),up=o.clone().cross(side)
+ const points=[p.clone().addScaledVector(o,deep).toArray()],faces=[]
+ ;[.52,1.05,1.9].forEach((q,j)=>{for(let i=0;i<n;i++){
+  const g=(i+j/2+.5)*tau/n,r=Math.sin(q),a=1+j*n+i,b=1+j*n+(i+1)%n
+  points.push(p.clone().addScaledVector(o,deep*Math.cos(q)).addScaledVector(side,w*r*Math.cos(g)).addScaledVector(up,h*r*Math.sin(g)).toArray())
+  if(j)faces.push(a-n,a,b,a-n,b,b-n);else faces.push(0,a,b)
+ }})
+ H.mesh(points,faces,c,-1)
+}
+// One loose curl: a comma from the crown that widens and rolls under at a round
+// end. The path lists [angle, height, half width, lift].
+function curl(H,c,path){
+ const [[b,z],[a,y,w,h]]=path.slice(-2),k=w/Math.hypot((a-b)*.38,y-z)
+ const rows=[...path,...[[.45,.9,.86],[.82,.6,.5],[1,.1,-.35]].map(([t,u,v])=>[a+(a-b)*k*t,y+(y-z)*k*t,w*u,h*v])]
+ const at=rows.map(([a,y])=>new T.Vector3(...onHead(a,y,.03))),across=[-1,-.82,-.45,0,.45,.82,1],n=across.length
+ const points=rows.flatMap(([a,y,w,h],j)=>{
+  const out=new T.Vector3(...onHead(a,y,.08)).sub(at[j]).normalize()
+  const side=at[Math.min(at.length-1,j+1)].clone().sub(at[Math.max(0,j-1)]).cross(out).normalize()
+  return across.map(s=>at[j].clone().addScaledVector(side,s*w).addScaledVector(out,Math.abs(s)===1?-.1:h*Math.sqrt(1-s*s)).toArray())
+ })
+ const faces=[]
+ for(let j=1;j<rows.length;j++)for(let i=1;i<n;i++){const q=j*n+i;faces.push(q-n-1,q-n,q,q-n-1,q,q-1)}
+ H.mesh(points,faces,c,-1)
+}
+const nape=[
+ [[3.4,.12,.11,.01],[3.55,0,.155,.14],[3.85,-.07,.155,.14]],
+ [[2.45,.12,.11,.01],[2.55,0,.155,.14],[2.38,-.07,.155,.14]],
+ [[3.14,.12,.11,.01],[3.14,0,.155,.14],[2.95,-.09,.155,.14]]
+],sides=[
+ [[-1.8,.29,.12,.01],[-2.25,.24,.17,.15],[-2.3,.14,.18,.175]],
+ [[1.8,.29,.12,.01],[2.05,.24,.17,.15],[2.3,.14,.18,.175]],
+ [[2.8,.29,.12,.01],[3,.24,.18,.15],[3.2,.14,.18,.175]],
+ [[1.05,.3,.11,.01],[1.35,.26,.14,.14],[1.58,.17,.145,.155]],
+ [[-1.05,.3,.11,.01],[-1.4,.26,.14,.14],[-1.6,.17,.145,.155]],
+ [[.65,.32,.1,.01],[.95,.25,.12,.13],[1.06,.145,.12,.135]],
+ [[-.6,.32,.1,.01],[-.98,.25,.12,.13],[-1.08,.135,.12,.135]]
+],brow=[
+ [[-.05,.33,.11,.01],[-.46,.3,.145,.145],[-.7,.235,.15,.155]],
+ [[.4,.33,.11,.01],[.1,.31,.145,.145],[-.12,.245,.15,.16]],
+ [[.6,.33,.09,.01],[.62,.295,.115,.125],[.47,.212,.125,.14]]
+],pressed=[
+ [[-2.2,.24,.14,-.03],[-2.32,-.03,.19,.105]],
+ [[2.12,.24,.14,-.03],[2.36,-.03,.19,.105]],
+ [[3.05,.24,.14,-.03],[3.2,-.06,.17,.105]]
+]
+// Headwear covers the crown and presses the curls flat. A hat leaves only the
+// curls below its brim.
+function curls(H,c,hat){
+ const lay=(list,change=q=>q)=>{for(const path of list)curl(H,c,path.map(change))}
+ if(!hat){
+  lay([...nape,...sides,...brow])
+  for(const [x,y,z,w,h,deep,lean] of [[-.15,.29,-.01,.21,.24,.2,.5],[.16,.28,-.02,.2,.23,.215,-.5],[0,.27,-.18,.25,.21,.215,0]])puff(H,c,[x,y,z],[x*1.6,1,z],w,h,deep,lean)
+ }else{
+  if(hat>7)lay(brow,([a,y,w,h])=>[a,y,w,h*.38])
+  lay(pressed,([a,y,w,h])=>[a,hat>7?y:y*.7-.06,w,h])
  }
 }
-// One faceted ball set back on the skull; the face comes out through it.
+// The afro is a cloud of the same curls at twice the size over one core.
 function afro(H,c){
- const ball=new T.IcosahedronGeometry(1,3),at=ball.attributes.position
- for(let i=0;i<at.count;i++){
-  const p=[at.getX(i),at.getY(i),at.getZ(i)],k=1+.035*Math.sin(p[0]*13+p[1]*7)*Math.cos(p[2]*11-p[1]*9)
-  at.setXYZ(i,...p.map(v=>v*k))
+ shell(H,c,both([[0,.19],[.5,.185],[.8,.13],[1,.02],[1.12,-.14],[1.5,-.2],[2.2,-.24],[pi,-.26]]),{off:.026,rows:4,thick:.12,vol:(a,y,t)=>.11*Math.min(1,(1-t)**1.5+Math.max(0,Math.abs(a)-1.15))})
+ for(const [a,e,w,h=w,lean=0,deep=w] of [
+  [-.4,1.42,.4,.38,0,.235],[-.06,.52,.265,.24,.1],[.98,.48,.28],[-1.04,.5,.285],[2.2,.58,.3],[-2.2,.61,.295],[3.1,.04,.3,.3,0,.25],[1.48,-.24,.26],[-1.48,-.21,.265],[2.5,-.42,.28],[-2.54,-.38,.28]
+ ]){
+  const out=[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)]
+  puff(H,c,[out[0]*.35,.1+out[1]*.285,-.085+out[2]*.285],out,w,h,deep,lean)
  }
- H.add(ball,c,0,.115,-.125,.545,.475,.47,0,0,0,.99)
 }
 // A bun, tail or braid is seated on the scalp by a tie, never left floating.
 const bun=(H,c,cloth,x,y,z,s)=>{
@@ -124,12 +177,10 @@ export function hairstyle(H,p,c,cloth,covered){
   shell(H,c,both([[0,.2],[.78,.2],[.95,-.1],[1.12,-.24],[1.4,-.19],[1.7,-.33],[2.1,-.28],[2.5,-.4],[2.85,-.33],[pi,-.4]]),{off:.03,rows:6,hang:1,thick:.09,vol:(a,y)=>y<-.2?-.16*(-.2-y):0})
   if(!hatted)shell(H,c,both([[0,.21],[.74,.2],[.92,.04],[1.14,-.06],[1.4,.05],[1.74,-.05],[2.1,.06],[2.5,-.05],[2.85,.05],[pi,-.05]]),{off:.076,rows:5})
  }else if(id===3){
-  shell(H,c,short,{off:.024})
-  if(!hatted)curls(H,c)
- }else if(id===14&&!hatted){
-  shell(H,c,short,{off:.026,rows:4})
-  afro(H,c)
- }else shell(H,c,[4,11,15].includes(id)?pulled:short,{off})
+  shell(H,c,short,{off:p.hat>7?.04:.024,rows:p.hat===7?4:p.hat||covered?3:5})
+  curls(H,c,p.hat||+!!covered)
+ }else if(id===14&&!hatted)afro(H,c)
+ else shell(H,c,[4,11,15].includes(id)?pulled:short,{off})
  // A second, shorter tier gives the back of short hair a cut edge to read.
  if([0,1,7,8].includes(id)&&!hatted)shell(H,c,layer,{off:.054,vol:(a,y,t)=>t&&Math.abs(a)<1.3?-.026:0})
  if(hatted){
