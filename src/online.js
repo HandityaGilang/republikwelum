@@ -109,6 +109,9 @@ async function poll(){
 // Resolves once the first answers are in, or have failed. hooks: any of the fields of ui.
 export async function start(hooks){
  Object.assign(ui,hooks)
- document.addEventListener('visibilitychange',plan)
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&!state.me)known=false // Another tab may have logged in meanwhile.
+  plan()
+ })
  await poll()
 }
