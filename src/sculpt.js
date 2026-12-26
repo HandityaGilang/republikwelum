@@ -94,7 +94,7 @@ export function piece(parent){
   }),c,lids)
  }
  // A thick patch from a grid of points. Its edges turn in towards the body.
- function sheet(c,grid,{thick=.02,back=false,inner=.7,from}={}){
+ function sheet(c,grid,{thick=.02,back=false,inner=.7,from,limit}={}){
   const m=grid.length,n=grid[0].length,points=grid.flat(),faces=[]
   for(let j=1;j<m;j++)for(let i=1;i<n;i++){
    const a=(j-1)*n+i-1
@@ -130,7 +130,7 @@ export function piece(parent){
    return [a,a+o,b+o,a,b+o,b]
   })
   const flip=f=>{const r=[];for(let i=0;i<f.length;i+=3)r.push(f[i],f[i+2],f[i+1]);return r}
-  mesh(all,out>0?[...faces,...rim]:flip([...faces,...rim]),c)
+  mesh(all,out>0?[...faces,...rim]:flip([...faces,...rim]),c,limit)
   if(back)mesh(all,(out>0?flip(faces):faces).map(i=>i+o),tone(c,inner))
  }
  // Box with cut corners, for pockets, soles, packs and hardware.
@@ -165,14 +165,24 @@ const heads=[
  [[-.342,.2,2.3],[-.32,.28,2.4],[-.255,.36,2.5],[-.165,.4,2.6],[-.05,.397,2.6],[.07,.384,2.6],[.175,.362,2.5],[.262,.306,2.4],[.322,.205,2.2],[.35,0,2]],
  [[-.35,.225,2.9],[-.332,.294,3],[-.262,.347,3],[-.17,.37,2.9],[-.05,.381,2.7],[.07,.382,2.6],[.175,.362,2.5],[.262,.306,2.4],[.322,.205,2.2],[.35,0,2]]
 ]
+// Only the face changes shape. The back of the skull is shared, so all hair fits.
+function skinAt(form,j,a){
+ const [y0,r0,p0]=heads[0][j],[y,r,p]=heads[form][j],k=Math.min(1,Math.max(0,1.2+2*Math.cos(a)))
+ const [s,c]=ring(a,lerp(p0,p,k)),w=lerp(r0,r,k);return [s*w,lerp(y0,y,k),c*w*headDepth]
+}
+// A point above the skin of one face shape, from its chin line upwards.
+export function onFace(form,a,y,off=0){
+ let j=1
+ while(j<heads[form].length-2&&skinAt(form,j,a)[1]<y)j++
+ const p=skinAt(form,j-1,a),q=skinAt(form,j,a),t=Math.max(0,(y-p[1])/(q[1]-p[1]))
+ const run=Math.hypot(q[0],q[2])-Math.hypot(p[0],p[2]),rise=q[1]-p[1],l=Math.hypot(run,rise)
+ const [x,h,z]=p.map((v,i)=>lerp(v,q[i],t)),d=Math.hypot(x,z)
+ return [x+x/d*off*rise/l,h-off*run/l,z+z/d*off*rise/l]
+}
 export function faceShape(form){
  const n=28,rows=heads[form],pos=[],uv=[],idx=[]
- rows.forEach(([y,r,p],j)=>{
-  // Only the face changes shape. The back of the skull is shared, so all hair fits.
-  const line=Array.from({length:n+1},(_,i)=>{
-   const a=i*tau/n-pi,k=Math.min(1,Math.max(0,1.2+2*Math.cos(a))),[y0,r0,p0]=heads[0][j]
-   const [s,c]=ring(a,lerp(p0,p,k)),w=lerp(r0,r,k);return [s*w,lerp(y0,y,k),c*w*headDepth]
-  })
+ rows.forEach((_,j)=>{
+  const line=Array.from({length:n+1},(_,i)=>skinAt(form,j,i*tau/n-pi))
   // Texture runs by distance from the nose, so paint is never stretched.
   const run=[0]
   for(let i=1;i<=n;i++)run[i]=run[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][2]-line[i-1][2])

@@ -1,6 +1,6 @@
 import {hairstyle,headwear,eyewear} from './boutique.js'
 import {dress} from './tailoring.js'
-import {piece,faceShape,tone,mix,pair} from './sculpt.js'
+import {piece,faceShape,onFace,tone,mix,pair} from './sculpt.js'
 import * as T from 'three'
 import {colors} from './wardrobe.js'
 const pi=Math.PI, tau=2*pi
@@ -58,7 +58,6 @@ function portrait(p,skin,hair){
  arc(eyeX-42,eyeY-48+a+24,eyeX,eyeY-54+b+24,eyeX+44,eyeY-48+d+24,22,bristle)
  c.restore()
  }
- if(p.detail===4)form(-196,150,[[-178,214,-92,218],[0,262,92,218],[178,214,196,150],[214,262,150,400],[0,420,-150,400],[-214,262,-196,150]],bristle)
  const m=184
  if(p.mouth===0)arc(-46,m,0,m+44,46,m)
  if(p.mouth===1){
@@ -81,6 +80,17 @@ function portrait(p,skin,hair){
 }
 function group(parent,x=0,y=0,z=0){
  const part=new T.Group();parent.add(part);part.position.set(x,y,z);return part
+}
+// A beard is one carved shell from sideburn to sideburn. Its upper edge dips
+// under the mouth; its lower edge turns in below the jaw of each face shape.
+const cheek=[[0,-.264],[.17,-.256],[.31,-.198],[.55,-.17],[.82,-.138],[1.08,-.08],[1.3,-.045]]
+function beard(H,form,c,off=1){
+ const line=[...cheek.slice(1).reverse().map(([a,y])=>[-a,y]),...cheek]
+ const grid=[0,.35,.7,1].map(t=>line.map(([a,top])=>{
+  const near=1-Math.abs(a)/1.3,low=Math.max(-.38+.19*(1-near)**3,onFace(form,a,-1)[1])
+  return onFace(form,a,top+(low-top)*t,off*(.026+.028*Math.sin(Math.PI*Math.min(1,t*.8)))*(.42+.58*near**.5))
+ }))
+ H.sheet(c,grid,{thick:.08,from:[0,-.1,0],limit:.5})
 }
 function shoe(S,c,thick,tongue){
  const w=.068*thick
@@ -123,6 +133,7 @@ export function makeAvatar(p,signature){
  skull.loft(skin,[[0,-.102,.34,.034,.026],[0,-.104,.38,.02,.015]],{n:6})
  if(![2,6,9,10,14,16,18].includes(p.hair))for(const k of pair)
  skull.loft(skin,[[k*.35,-.052,-.012,.05,.07],[k*.402,-.05,-.016,.058,.082],[k*.43,-.048,-.02,.038,.058]],{n:8})
+ if(p.detail===4)beard(skull,p.face,mix(p.hair===6?dark:hair,dark,.25),p.hair===6?.6:1)
  hairstyle(skull,p,hair,accent,signature?.covered)
  if(p.glasses)eyewear(skull,p.glasses,accent)
  if(p.hat)headwear(skull,p.hat,accent)
