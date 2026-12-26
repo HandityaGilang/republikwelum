@@ -154,6 +154,7 @@ export function studio(onSave){
  }
  $('sReset').onclick=()=>{draft=store?{...citizen.look}:preset(citizen.id);yaw=0;rebuild();showFields();if(store)updatePrice()}
  $('sSave').onclick=async()=>{
+ const sent=draft
  let saved=false,worn=draft
  if(!store){
   const basic={...worn},previous=online?myLook():loadLook(citizen.id)
@@ -161,7 +162,11 @@ export function studio(onSave){
   if(online){
    $('sSave').disabled=true
    try{worn=carry(await sendLook(basic),worn);saved=true}catch{} // onSave says it was not saved.
-   if(!dialog.open){if(saved)citizen.apply(worn);return}
+   if(!dialog.open||draft!==sent){ // Closed, reopened, or changed further while saving.
+    if(saved)citizen.apply(worn)
+    if(!store)$('sSave').disabled=false
+    return
+   }
   }else saved=saveLook(citizen.id,basic)
  }
  citizen.apply(worn)
