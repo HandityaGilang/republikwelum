@@ -97,6 +97,14 @@ async function addCreative(request,env){
  return json({id:made.meta.last_row_id,file:'/ads/file/'+stored.meta.last_row_id},201)
 }
 
+// What the admin page needs to approve and place after a reload.
+async function creatives(request,env,{url}){
+ const {results}=await env.DB.prepare(`SELECT id,campaign_id AS campaignId,kind,brand,headline,body,click_url AS clickUrl,
+  '/ads/file/'||file_id AS file,color_a AS colorA,color_b AS colorB,approved_at IS NOT NULL AS approved
+  FROM creatives WHERE ?1 IS NULL OR campaign_id=?1 ORDER BY id DESC`).bind(url.searchParams.get('campaign')).all()
+ return json({creatives:results.map(row=>({...row,approved:row.approved===1}))})
+}
+
 async function approve(request,env,{params,now,admin}){
  if(!await byId(env,'creatives',params.id))fail(404,'not_found')
  await env.DB.prepare('UPDATE creatives SET approved_at=?2,approved_by=?3 WHERE id=?1 AND approved_at IS NULL')
@@ -143,6 +151,7 @@ export const routes=[
  ['GET','campaigns',campaigns],
  ['POST','campaigns',addCampaign],
  ['PATCH','campaigns/:id',changeCampaign],
+ ['GET','creatives',creatives],
  ['POST','creatives',addCreative],
  ['POST','creatives/:id/approve',approve],
  ['GET','placements',placements],

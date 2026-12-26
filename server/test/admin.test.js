@@ -88,7 +88,7 @@ describe('who is an admin',()=>{
   expect((await call('/api/admin/slots')).status).toBe(200)
  })
  it('guards every admin route',async()=>{
-  const routes=[['GET','/api/admin/advertisers'],['POST','/api/admin/advertisers'],['GET','/api/admin/campaigns'],['POST','/api/admin/campaigns'],['PATCH','/api/admin/campaigns/1'],['POST','/api/admin/creatives'],['POST','/api/admin/creatives/1/approve'],['GET','/api/admin/placements'],['POST','/api/admin/placements'],['DELETE','/api/admin/placements/1'],['GET','/api/admin/slots']]
+  const routes=[['GET','/api/admin/advertisers'],['POST','/api/admin/advertisers'],['GET','/api/admin/campaigns'],['POST','/api/admin/campaigns'],['PATCH','/api/admin/campaigns/1'],['GET','/api/admin/creatives'],['POST','/api/admin/creatives'],['POST','/api/admin/creatives/1/approve'],['GET','/api/admin/placements'],['POST','/api/admin/placements'],['DELETE','/api/admin/placements/1'],['GET','/api/admin/slots']]
   for(const [method,path] of routes)expect((await send(method,path,undefined,PRODUCTION)).status).toBe(403)
  })
 })
@@ -126,6 +126,17 @@ describe('creatives',()=>{
   const served=await call(made.file)
   expect(served.headers.get('Content-Type')).toBe('image/png')
   expect((await served.arrayBuffer()).byteLength).toBe(10)
+ })
+ it('lists uploaded creatives newest first, with whether each is approved',async()=>{
+  const {id}=await campaign()
+  const older=await creative(id)
+  const newer=await creative(id)
+  const list=async(query='')=>(await(await call('/api/admin/creatives'+query)).json()).creatives
+  expect((await list()).map(c=>c.id)).toEqual([newer.id,older.id])
+  expect((await list())[1]).toEqual({id:older.id,campaignId:id,kind:'billboard',brand:'Merek Contoh',headline:'Judul',body:'Isi',clickUrl:'https://contoh.invalid/',file:older.file,colorA:null,colorB:null,approved:false})
+  await post('/api/admin/creatives/'+older.id+'/approve')
+  expect((await list('?campaign='+id)).map(c=>c.approved)).toEqual([false,true])
+  expect(await list('?campaign=999')).toEqual([])
  })
  it('refuses a wrong type, a file over its size, a click URL that is not https and an unknown campaign',async()=>{
   const {id}=await campaign()
