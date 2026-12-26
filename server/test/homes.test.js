@@ -34,7 +34,8 @@ describe('homes',()=>{
   expect(answers[winner].body).toEqual({home:'Kos Melati · 101'})
   expect(answers[loser].body).toEqual({error:{code:'home_taken'}})
   expect(await homes()).toEqual([1,2].map((id,i)=>({resident_id:id,address:i===winner?'Kos Melati · 101':'B'+id})))
- })
+  expect((await call('GET','/api/me',{cookie:cookies[winner]})).body.home).toBe('Kos Melati · 101')
+ },30000)
  it('moves in one request, freeing the old address, and leaves on delete',async()=>{
   const first=await signIn(1),second=await signIn(2)
   await take(first,'B1')

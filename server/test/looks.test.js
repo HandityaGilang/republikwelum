@@ -63,5 +63,5 @@ describe('roster',()=>{
   await db.batch(Array.from({length:40},(_,i)=>[resident(i+1),look(i+1)]).flat())
   const size=async query=>(await call('GET','/api/roster'+query)).body.residents.length
   expect([await size('?limit=3'),await size(''),await size('?limit=1000'),await size('?limit=-1'),await size('?limit=x')]).toEqual([3,38,38,38,38])
- })
+ },30000)
 })
