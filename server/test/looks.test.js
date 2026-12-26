@@ -13,6 +13,7 @@ async function call(method,path,{body,cookie}={}){
  return {status:response.status,body:await response.json(),cache:response.headers.get('Cache-Control')}
 }
 const resident=(id,arrived=true)=>db.prepare("INSERT INTO residents (id,igsid,name,name_key,birth_year,consent_at,consent_version,created_at,arrived_at,ktw) VALUES (?1,?2,?3,?3,1991,0,'1',0,?4,?5)").bind(id,'ig-secret-'+id,'warga '+id,arrived?1:null,arrived?id:null)
+const look=id=>db.prepare("INSERT INTO looks (resident_id,look,saved_at) VALUES (?1,'{\"body\":1}',0)").bind(id)
 async function signIn(id){
  const made=await newToken(),nonce=crypto.randomUUID(),now=Date.now()
  await db.batch([
@@ -44,5 +45,23 @@ describe('look',()=>{
   }
   expect((await call('POST','/api/me/look',{body:{look:{}}})).status).toBe(401)
   expect(await stored()).toEqual([])
+ })
+})
+
+describe('roster',()=>{
+ it('holds arrived residents with a look, public fields only',async()=>{
+  await db.batch([resident(1),look(1),resident(2),look(2),resident(3),resident(4,false),look(4),
+   db.prepare("INSERT INTO homes (address,resident_id,taken_at) VALUES ('D1',1,0)")])
+  const answer=await call('GET','/api/roster')
+  expect(answer.cache).toBe('public, max-age=60')
+  expect(answer.body.residents.sort((a,b)=>a.ktw<b.ktw?-1:1)).toEqual([
+   {name:'warga 1',ktw:'WLM-000001',look:{body:1},district:'Griya Kulon'},
+   {name:'warga 2',ktw:'WLM-000002',look:{body:1},district:null}
+  ])
+ })
+ it('holds at most the limit, never more than 38',async()=>{
+  await db.batch(Array.from({length:40},(_,i)=>[resident(i+1),look(i+1)]).flat())
+  const size=async query=>(await call('GET','/api/roster'+query)).body.residents.length
+  expect([await size('?limit=3'),await size(''),await size('?limit=1000'),await size('?limit=-1'),await size('?limit=x')]).toEqual([3,38,38,38,38])
  })
 })
