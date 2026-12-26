@@ -1,3 +1,149 @@
-export const routes=[]
-export async function handleMessage(env,{igsid,mid,text,now}){return null}
+// The Instagram DM bot. Two intake paths (webhook, polling) feed handleMessage, which claims each
+// message id in dm_seen before it answers. Meta's request shapes: docs/research/instagram-platform.md.
+// Nothing Meta says about a sender (username, follow status) is stored or logged.
+import {createHmac,timingSafeEqual,createHash} from 'node:crypto'
+import {json,fail,readJson} from './http.js'
+import {createLink} from './links.js'
+import {COPY,BUTTON_TITLE} from './bot-copy.js'
+
+const VERSION='v27.0'
+const HOUR_MS=3600000
+const WINDOW_MS=24*HOUR_MS
+const WEBHOOK_PATH='/webhooks/instagram'
+
+const sha256=text=>createHash('sha256').update(String(text)).digest()
+
+// The claim is one statement, so two deliveries of one message cannot both win it.
+async function claim(db,mid,now){
+ const result=await db.prepare('INSERT OR IGNORE INTO dm_seen (mid,seen_at) VALUES (?1,?2)').bind(mid,now).run()
+ return result.meta.changes===1
+}
+
+// Returns the response body, or null after logging. Neither paths nor bodies are logged: they hold ids.
+async function graph(env,what,path,init={}){
+ try{
+  const response=await fetch(env.IG_GRAPH_BASE+'/'+VERSION+path,{...init,
+   headers:{...init.headers,Authorization:'Bearer '+env.IG_ACCESS_TOKEN},signal:AbortSignal.timeout(10000)})
+  const body=await response.json().catch(()=>null)
+  if(response.ok&&body)return body
+  console.error('instagram '+what+' failed',response.status,body?.error?.code)
+ }catch(error){
+  console.error('instagram '+what+' failed',error.name)
+ }
+ return null
+}
+
+function send(env,igsid,message){
+ return graph(env,'send','/me/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({recipient:{id:igsid},message})})
+}
+
+// Meta failing to answer must not lock people out.
+async function follows(env,igsid){
+ const profile=await graph(env,'profile','/'+encodeURIComponent(igsid)+'?fields=is_user_follow_business')
+ if(typeof profile?.is_user_follow_business==='boolean')return profile.is_user_follow_business
+ console.warn('instagram follow status unknown, sender allowed')
+ return true
+}
+
+// One help reply per sender per hour; n holds the time it was sent. The key is hashed so that
+// rate never holds an Instagram id.
+async function mayHelp(db,igsid,now){
+ const result=await db.prepare(`INSERT OR IGNORE INTO rate (key,bucket,n)
+  SELECT ?1,?2,?3 WHERE NOT EXISTS (SELECT 1 FROM rate WHERE key=?1 AND n>?4)`)
+  .bind('help:'+sha256(igsid).toString('hex'),Math.floor(now/HOUR_MS),now,now-HOUR_MS).run()
+ return result.meta.changes===1
+}
+
+async function answer(env,{igsid,text,now}){
+ if(text.trim().toUpperCase()!=='MASUK'){
+  if(await mayHelp(env.DB,igsid,now))await send(env,igsid,{text:COPY.help()})
+  return 'help'
+ }
+ const required=env.FOLLOW_REQUIRED!=='0'
+ if(required&&!await follows(env,igsid)){
+  await send(env,igsid,{text:COPY.followFirst()})
+  return 'follow_first'
+ }
+ const link=await createLink(env.DB,{igsid,now})
+ if(link.limited){
+  await send(env,igsid,{text:COPY.limited()})
+  return 'limited'
+ }
+ await send(env,igsid,{attachment:{type:'template',payload:{template_type:'button',text:COPY.link({invite:!required}),
+  buttons:[{type:'web_url',url:env.PUBLIC_ORIGIN+'/masuk?t='+link.token,title:BUTTON_TITLE}]}}})
+ return 'link'
+}
+
+export async function handleMessage(env,{igsid,mid,text,now}){
+ if(!await claim(env.DB,mid,now))return 'duplicate'
+ try{return await answer(env,{igsid,text,now})}
+ catch(error){
+  // Released so that a redelivery can still be answered.
+  await env.DB.prepare('DELETE FROM dm_seen WHERE mid=?1').bind(mid).run()
+  throw error
+ }
+}
+
+// Meta allows a reply for 24 hours; an older message is only marked as handled.
+async function intake(env,{at,...message}){
+ if(message.now-at>=WINDOW_MS)await claim(env.DB,message.mid,message.now)
+ else await handleMessage(env,message)
+}
+
+function verify(request,env,{url}){
+ const token=url.searchParams.get('hub.verify_token')
+ if(!env.IG_VERIFY_TOKEN||url.searchParams.get('hub.mode')!=='subscribe'||token===null
+  ||!timingSafeEqual(sha256(token),sha256(env.IG_VERIFY_TOKEN)))fail(403,'bad_verify_token')
+ return new Response(url.searchParams.get('hub.challenge')??'',{headers:{'Content-Type':'text/plain; charset=utf-8'}})
+}
+
+const signatureOf=(raw,secret)=>'sha256='+createHmac('sha256',secret).update(raw).digest('hex')
+
+function signed(raw,header,secret){
+ if(!secret||!header)return false
+ const given=Buffer.from(header),expected=Buffer.from(signatureOf(raw,secret))
+ return given.length===expected.length&&timingSafeEqual(given,expected)
+}
+
+async function receive(request,env,{now}){
+ const raw=Buffer.from(await request.arrayBuffer())
+ if(!signed(raw,request.headers.get('X-Hub-Signature-256'),env.IG_APP_SECRET))fail(401,'bad_signature')
+ let body
+ try{body=JSON.parse(raw.toString('utf8'))}catch{fail(400,'bad_json')}
+ for(const entry of body?.entry??[])for(const event of entry.messaging??[]){
+  const message=event.message,igsid=event.sender?.id
+  // Reactions and read receipts carry no message; attachments alone carry no text.
+  if(!igsid||!message?.mid||typeof message.text!=='string')continue
+  if(message.is_echo||message.is_self||message.is_deleted||igsid===env.IG_ACCOUNT_ID)continue
+  await intake(env,{igsid,mid:message.mid,text:message.text,at:event.timestamp,now})
+ }
+ return new Response('EVENT_RECEIVED')
+}
+
 export async function pollConversations(env,now){}
+
+// Development only. The pretend sender's follow answer stays in memory: no table holds it.
+const pretendFollows=new Map()
+
+// Stands in for graph.instagram.com. IG_GRAPH_BASE points here in tests and local runs.
+async function standIn(request,env,{url,now}){
+ const path=url.pathname.split('/').slice(3).join('/')
+ if(request.method==='POST'&&path==='me/messages'){
+  const {recipient,message}=await readJson(request)
+  await env.DB.prepare('INSERT INTO dev_outbox (igsid,payload,at) VALUES (?1,?2,?3)')
+   .bind(recipient.id,JSON.stringify(message),now).run()
+  return json({recipient_id:recipient.id,message_id:'dev.'+crypto.randomUUID()})
+ }
+ if(request.method==='GET'&&path==='me/conversations')return json({data:[]})
+ if(request.method==='GET'&&url.searchParams.get('fields')==='is_user_follow_business')
+  return json({is_user_follow_business:pretendFollows.get(decodeURIComponent(path))??true})
+ fail(404,'not_found')
+}
+
+export const routes=[
+ {method:'GET',path:WEBHOOK_PATH,handler:verify},
+ {method:'POST',path:WEBHOOK_PATH,handler:receive},
+ {method:'GET',path:'/__graph/*',auth:'dev',handler:standIn},
+ {method:'POST',path:'/__graph/*',auth:'dev',handler:standIn}
+]

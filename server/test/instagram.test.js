@@ -1,0 +1,171 @@
+import {env} from 'cloudflare:workers'
+import {createExecutionContext} from 'cloudflare:test'
+import {describe,it,expect,vi,beforeEach,afterEach} from 'vitest'
+import worker from '../src/index.js'
+import {handleMessage} from '../src/instagram.js'
+import {peekLink} from '../src/links.js'
+
+const ORIGIN=env.PUBLIC_ORIGIN
+const HOUR=3600000,DAY=24*HOUR
+const NOW=1_800_000_000_000
+const call=(path,init,vars={})=>worker.fetch(new Request(ORIGIN+path,init),{...env,...vars},createExecutionContext())
+const all=async(sql,...values)=>(await env.DB.prepare(sql).bind(...values).all()).results
+const sent=async igsid=>(await all('SELECT payload FROM dev_outbox WHERE igsid=?1 ORDER BY id',igsid)).map(row=>row.payload)
+const linksOf=igsid=>all('SELECT * FROM login_links WHERE igsid=?1',igsid)
+const tokenIn=payload=>new URL(JSON.parse(payload).attachment.payload.buttons[0].url)
+const dm=(igsid,mid,text,now=NOW,vars={})=>handleMessage({...env,...vars},{igsid,mid,text,now})
+
+// Graph calls stay inside this isolate: the stand-in, or what a test puts in front of it.
+let graphCalls,override
+beforeEach(()=>{
+ graphCalls=[];override=null
+ vi.stubGlobal('fetch',async(input,init)=>{
+  const request=new Request(input,init)
+  if(!request.url.startsWith(env.IG_GRAPH_BASE+'/'))throw Error('a test reached outside the stand-in')
+  graphCalls.push(request.clone())
+  return await override?.(request)??worker.fetch(request,env,createExecutionContext())
+ })
+})
+afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks()})
+const profileCalls=()=>graphCalls.filter(request=>request.url.includes('is_user_follow_business'))
+const notFollowing=request=>request.url.includes('is_user_follow_business')?Response.json({is_user_follow_business:false}):null
+
+async function sign(raw,secret){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+ const mac=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(raw))
+ return 'sha256='+Array.from(new Uint8Array(mac),byte=>byte.toString(16).padStart(2,'0')).join('')
+}
+const event=(igsid,message,timestamp=Date.now())=>({sender:{id:igsid},recipient:{id:env.IG_ACCOUNT_ID},timestamp,...message&&{message}})
+const bodyOf=(...events)=>JSON.stringify({object:'instagram',entry:[{id:env.IG_ACCOUNT_ID,time:Date.now(),messaging:events}]})
+async function webhook(raw,signature,vars={}){
+ const header=signature===undefined?await sign(raw,env.IG_APP_SECRET):signature
+ return call('/webhooks/instagram',{method:'POST',body:raw,headers:{'Content-Type':'application/json',...header!==null&&{'X-Hub-Signature-256':header}}},vars)
+}
+
+describe('webhook authenticity',()=>{
+ it('answers the handshake only for the right verify token',async()=>{
+  const ask=(token,vars)=>call('/webhooks/instagram?hub.mode=subscribe&hub.challenge=1158201444&hub.verify_token='+token,undefined,vars)
+  const good=await ask(env.IG_VERIFY_TOKEN)
+  expect(good.status).toBe(200)
+  expect(await good.text()).toBe('1158201444')
+  expect((await ask('lain')).status).toBe(403)
+  expect((await ask('')).status).toBe(403)
+  expect((await ask('',{IG_VERIFY_TOKEN:''})).status).toBe(403)
+ })
+ it('refuses a missing or wrong signature and handles nothing',async()=>{
+  const raw=bodyOf(event('sig1',{mid:'m-sig1',text:'MASUK'}))
+  const good=await sign(raw,env.IG_APP_SECRET)
+  for(const signature of [null,'','sha256=abc','sha256='+'0'.repeat(64),good.slice(7),await sign(raw,'bukan-rahasia'),await sign(raw+' ',env.IG_APP_SECRET)])
+   expect((await webhook(raw,signature)).status,String(signature)).toBe(401)
+  expect(await all("SELECT * FROM dm_seen WHERE mid='m-sig1'")).toHaveLength(0)
+  expect(await linksOf('sig1')).toHaveLength(0)
+  expect(graphCalls).toHaveLength(0)
+  expect((await webhook(raw)).status).toBe(200)
+  expect(await sent('sig1')).toHaveLength(1)
+ })
+ it('refuses every POST when there is no app secret',async()=>{
+  const raw=bodyOf(event('sig2',{mid:'m-sig2',text:'MASUK'}))
+  for(const secret of ['',undefined])expect((await webhook(raw,undefined,{IG_APP_SECRET:secret})).status).toBe(401)
+  expect(await linksOf('sig2')).toHaveLength(0)
+ })
+})
+
+describe('messages',()=>{
+ it('answers MASUK in any case with a login link that works',async()=>{
+  for(const [i,text] of ['MASUK','masuk','  Masuk '].entries()){
+   expect(await dm('word'+i,'m-word'+i,text)).toBe('link')
+   const replies=await sent('word'+i)
+   expect(replies).toHaveLength(1)
+   const url=tokenIn(replies[0])
+   expect(url.origin+url.pathname).toBe(ORIGIN+'/masuk')
+   expect(await peekLink(env.DB,url.searchParams.get('t'),NOW)).toMatchObject({igsid:'word'+i})
+  }
+ })
+ it('handles one message id once',async()=>{
+  const raw=bodyOf(event('dup',{mid:'m-dup',text:'MASUK'}))
+  expect((await webhook(raw)).status).toBe(200)
+  expect((await webhook(raw)).status).toBe(200)
+  expect(await dm('dup','m-dup','MASUK')).toBe('duplicate')
+  expect(await sent('dup')).toHaveLength(1)
+  expect(await linksOf('dup')).toHaveLength(1)
+ })
+ it('asks a sender who does not follow to follow first, without a link',async()=>{
+  override=notFollowing
+  expect(await dm('follow1','m-follow1','MASUK')).toBe('follow_first')
+  expect(await linksOf('follow1')).toHaveLength(0)
+  expect(await sent('follow1')).toHaveLength(1)
+  expect(await sent('follow1')).not.toEqual([expect.stringContaining('/masuk?t=')])
+ })
+ it('does not ask who follows when the requirement is off',async()=>{
+  override=notFollowing
+  expect(await dm('follow2','m-follow2','MASUK',NOW,{FOLLOW_REQUIRED:'0'})).toBe('link')
+  expect(profileCalls()).toHaveLength(0)
+ })
+ it('lets a sender in when Meta cannot say whether they follow',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{})
+  const log=vi.spyOn(console,'warn').mockImplementation(()=>{})
+  const answers=[()=>Response.json({error:{code:100}},{status:400}),()=>Response.json({}),()=>{throw Error('down')}]
+  for(const [i,answer] of answers.entries()){
+   override=request=>request.url.includes('is_user_follow_business')?answer():null
+   expect(await dm('down'+i,'m-down'+i,'MASUK')).toBe('link')
+   expect(await linksOf('down'+i)).toHaveLength(1)
+  }
+  expect(log).toHaveBeenCalledTimes(3)
+ })
+ it('makes no sixth link within the hour',async()=>{
+  for(let i=0;i<5;i++)expect(await dm('cap','m-cap'+i,'MASUK',NOW+i)).toBe('link')
+  const last=tokenIn((await sent('cap'))[4]).searchParams.get('t')
+  expect(await dm('cap','m-cap5','MASUK',NOW+5)).toBe('limited')
+  expect(await linksOf('cap')).toHaveLength(5)
+  expect((await sent('cap'))[5]).not.toContain('/masuk?t=')
+  expect(await peekLink(env.DB,last,NOW+6)).not.toBeNull()
+ })
+ it('answers other text with help, at most once an hour per sender',async()=>{
+  expect(await dm('help','m-help0','halo')).toBe('help')
+  expect(await dm('help','m-help1','masuk dong',NOW+HOUR-1)).toBe('help')
+  expect(await sent('help')).toHaveLength(1)
+  expect(await linksOf('help')).toHaveLength(0)
+  await dm('help','m-help2','halo',NOW+HOUR)
+  expect(await sent('help')).toHaveLength(2)
+  await dm('help-lain','m-help3','halo')
+  expect(await sent('help-lain')).toHaveLength(1)
+ })
+ it('ignores everything that is not text from a person',async()=>{
+  const raw=bodyOf(
+   event('echo',{mid:'m-echo',text:'MASUK',is_echo:true}),
+   event('self',{mid:'m-self',text:'MASUK',is_self:true}),
+   event('gone',{mid:'m-gone',text:'MASUK',is_deleted:true}),
+   event(env.IG_ACCOUNT_ID,{mid:'m-own',text:'MASUK'}),
+   event('photo',{mid:'m-photo',attachments:[{type:'image',payload:{url:'https://contoh.invalid/a.jpg'}}]}),
+   {...event('react'),reaction:{mid:'m-x',action:'react'}},
+   {...event('read'),read:{mid:'m-x'}})
+  expect((await webhook(raw)).status).toBe(200)
+  expect(graphCalls).toHaveLength(0)
+  expect(await all('SELECT * FROM login_links WHERE igsid IN (?1,?2,?3,?4)','echo','self','gone',env.IG_ACCOUNT_ID)).toHaveLength(0)
+ })
+ it('does not reply outside the 24 hour window',async()=>{
+  expect((await webhook(bodyOf(event('old',{mid:'m-old',text:'MASUK'},Date.now()-DAY)))).status).toBe(200)
+  expect(graphCalls).toHaveLength(0)
+  expect(await linksOf('old')).toHaveLength(0)
+ })
+ it('keeps secrets, the username and the follow answer out of logs and tables',async()=>{
+  const logs=['log','warn','error','info'].map(level=>vi.spyOn(console,level).mockImplementation(()=>{}))
+  override=request=>request.method==='POST'
+   ?Response.json({error:{code:190,message:'bad token '+env.IG_ACCESS_TOKEN}},{status:401})
+   :Response.json({username:'nama.rahasia',is_user_follow_business:true})
+  const response=await webhook(bodyOf(event('quiet',{mid:'m-quiet',text:'MASUK'})))
+  expect(response.status).toBe(200)
+  const posted=await graphCalls.find(request=>request.method==='POST').text()
+  const token=tokenIn(JSON.stringify(JSON.parse(posted).message)).searchParams.get('t')
+  const logged=JSON.stringify(logs.flatMap(spy=>spy.mock.calls))
+  expect(logged).toContain('190')
+  for(const secret of [env.IG_ACCESS_TOKEN,env.IG_APP_SECRET,token,'nama.rahasia','quiet'])expect(logged).not.toContain(secret)
+  let stored=''
+  for(const {name} of await all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_cf%' ESCAPE '\\'"))
+   stored+=JSON.stringify(await all('SELECT * FROM '+name))
+  expect(stored).not.toContain('nama.rahasia')
+  expect(stored).not.toContain('is_user_follow_business')
+  // The access token travels in a header, never in a URL.
+  for(const request of graphCalls)expect(request.url).not.toContain(env.IG_ACCESS_TOKEN)
+ })
+})
