@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Masuk ke Welakarta</title>
+<link rel="stylesheet" href="/pages.css">
+<script src="/masuk.js" defer></script>
+</head>
+<body class="masuk">
+<div class="brand"><span>REPUBLIK</span>Welum</div>
+
+<main class="kertas" id="siap">
+ <h1 tabindex="-1">Welakarta sudah menunggumu</h1>
+ <p class="lead">Tinggal tekan Masuk. Tautan ini milikmu sendiri dan hanya bisa dipakai sekali.</p>
+ <button type="button" class="act" id="buka">Masuk</button>
+ <p class="hint err" role="alert" id="buka-galat"></p>
+</main>
+
+<main class="kertas" id="daftar" hidden>
+ <h1 tabindex="-1">Daftar jadi warga</h1>
+ <form class="daftar" novalidate autocomplete="off">
+  <div class="f">
+   <label for="nama">Nama warga</label>
+   <input id="nama" maxlength="24" autocomplete="off" placeholder="Contoh: Sekar Ayu" aria-describedby="nama-hint nama-galat">
+   <div class="hint"><p id="nama-hint">Tercetak di KTW dan bisa dilihat warga lain. Panjangnya 2&nbsp;sampai&nbsp;24&nbsp;karakter.</p><p class="err" role="alert" id="nama-galat"></p></div>
+  </div>
+  <fieldset class="f" id="lahir" aria-describedby="lahir-hint lahir-galat">
+   <legend>Tanggal lahir</legend>
+   <div class="tgl">
+    <input id="tgl" inputmode="numeric" maxlength="2" autocomplete="bday-day" aria-label="Tanggal" placeholder="Tgl">
+    <select id="bln" autocomplete="bday-month" aria-label="Bulan"><option value="">Bulan</option><option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option><option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select>
+    <input id="thn" inputmode="numeric" maxlength="4" autocomplete="bday-year" aria-label="Tahun" placeholder="Tahun">
+   </div>
+   <div class="hint"><p id="lahir-hint">Minimal <span data-usia>18</span> tahun. Hanya tahunnya yang kami simpan.</p><p class="err" role="alert" id="lahir-galat"></p></div>
+  </fieldset>
+  <div>
+   <label class="setuju"><input type="checkbox" id="setuju" autocomplete="off" aria-describedby="setuju-galat"><span>Saya berusia <span data-usia>18</span> tahun ke atas dan setuju Republik Welum memproses ID Instagram, nama warga, dan aktivitas bermain saya untuk menjalankan akun dan mengukur iklan. Data disimpan di Singapura. Saya bisa menarik persetujuan dan menghapus akun kapan saja.</span></label>
+   <p class="hint baca-dulu">Baca <a href="/privasi#daftar" target="_blank">Kebijakan Privasi</a>, termasuk masa simpan data, dan <a href="/syarat#daftar" target="_blank">Syarat Penggunaan</a>.</p>
+   <p class="err tempat-galat" role="alert" id="setuju-galat"></p>
+  </div>
+  <div class="kirim">
+   <button class="act" id="kirim">Daftar dan ambil tiket</button>
+   <p class="hint err" role="alert" id="kirim-galat"></p>
+  </div>
+ </form>
+</main>
+
+<main class="kertas" id="umur" hidden>
+ <h1 tabindex="-1">Welakarta untuk usia <span data-usia>18</span> tahun ke atas</h1>
+ <p class="lead">Usiamu belum cukup untuk jadi warga. Data yang tadi kamu isi tidak kami simpan.</p>
+ <a class="btn act" href="/">Lihat kota</a>
+</main>
+
+<main class="kertas" id="mati" hidden>
+ <h1 tabindex="-1">Tautan ini sudah tidak berlaku</h1>
+ <p class="lead">Mungkin sudah lewat 10 menit, pernah dipakai, atau tergantikan tautan yang lebih baru. Kirim MASUK lagi lewat DM untuk dapat tautan baru.</p>
+ <div class="pair"><a class="btn act" id="dm" target="_blank" rel="noopener">Buka DM Instagram</a><a class="btn alt" href="/">Lihat kota</a></div>
+</main>
+</body>
+</html>

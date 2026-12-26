@@ -1,0 +1,94 @@
+/* Entry and legal pages. The look is docs/prototype/game.css (frames e-* and l-*) with the board's frame removed. */
+@font-face { font-family: Welum; font-weight: 500; font-display: swap; src: url(/fonts/fredoka-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: Welum; font-weight: 600; font-display: swap; src: url(/fonts/fredoka-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: Welum; font-weight: 700; font-display: swap; src: url(/fonts/fredoka-latin-700-normal.woff2) format("woff2"); }
+
+:root {
+  --ink: #133f43; --paper: #fff9e9; --border: #183f3b; --mint: #087d70; --gold: #ffce58;
+  --well: #faefd8; --quiet: #3b605c; --danger: #a33219;
+}
+* { box-sizing: border-box; }
+:where(h1, h2, p, ul, fieldset) { margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 16px/1.4 Welum, system-ui; -webkit-text-size-adjust: 100%; }
+::selection { background: var(--gold); color: var(--ink); }
+p a { color: var(--mint); font-weight: 600; text-underline-offset: 3px; }
+
+/* ---------- Buttons ---------- */
+button, .btn {
+  font: inherit; font-weight: 600; color: inherit; border: 0; cursor: pointer; text-decoration: none; background: #f2e8cf;
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 6px 18px; border-radius: 30px;
+  line-height: 1.2; transition: background .18s, transform .14s;
+}
+button:hover, .btn:hover { background: #fce4aa; }
+button:active, .btn:active { transform: translateY(2px); }
+:is(button, a, input, select):focus-visible { outline: 3px solid #ed772e; outline-offset: 2px; }
+h1:focus { outline: 0; }
+.act { width: 100%; background: var(--mint); color: #fff; }
+.act:hover { background: #095e55; }
+.alt { width: 100%; }
+button:disabled, .btn:not([href]) { opacity: .5; pointer-events: none; }
+.btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
+/* ---------- Entry: a picture of the city, the logo and one sheet ---------- */
+.masuk { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: #9bbd70; }
+.masuk::before { content: ""; position: fixed; inset: 0; z-index: -1; background: url(/img/kota-tegak.jpg) center / cover no-repeat; }
+.brand { flex: none; align-self: flex-start; margin: 40px 0 24px 24px; color: #fff4cc; transform: rotate(-5deg); font-size: 46px; letter-spacing: -2px; line-height: .93; font-weight: 700; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
+.brand span { display: block; font-size: 13px; letter-spacing: 3px; text-align: center; color: var(--gold); text-shadow: none; }
+.kertas { margin-top: auto; padding: 26px 24px 28px; background: var(--paper); border-top: 2px solid var(--border); border-radius: 26px 26px 0 0; }
+.kertas h1 { font-size: 26px; line-height: 1.12; font-weight: 700; text-wrap: balance; }
+:is(.kertas, .daftar) > * + * { margin-top: 16px; }
+.lead { line-height: 1.45; }
+.pair { display: grid; gap: 12px; }
+/* The registration sheet is tall: the logo moves up and the sheet starts 98 px from the top. */
+.tinggi .brand { height: 56px; margin: 16px 0 26px 24px; }
+.tinggi .kertas { flex: 1; }
+
+/* ---------- Fields. Each message slot is as tall as its longest text, so a message moves nothing. ---------- */
+.f { display: grid; gap: 12px; min-width: 0; border: 0; }
+.f > :is(label, legend) { font-weight: 600; padding: 0; }
+.f > legend { margin-bottom: 12px; }
+:where(input:not([type=checkbox]), select) { font: inherit; color: inherit; width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; background: var(--well); border: 2px solid transparent; border-radius: 12px; caret-color: var(--mint); }
+input::placeholder { color: #5f6f61; opacity: 1; }
+select { appearance: none; padding-right: 34px; background: var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23133f43' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 10px center / 18px no-repeat; }
+:is(input, select)[aria-invalid] { border-color: var(--danger); }
+.hint { font-size: 14px; line-height: 1.4; color: var(--quiet); min-height: 39px; }
+.err { color: var(--danger); font-weight: 600; text-wrap: pretty; }
+.tgl { display: grid; grid-template-columns: 72px 1fr 88px; gap: 8px; }
+.tgl select:has(option:first-child:checked) { color: #5f6f61; }
+.setuju { display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: start; font-size: 15px; line-height: 1.45; cursor: pointer; }
+.setuju input { appearance: none; width: 26px; height: 26px; margin: 0; border: 2px solid var(--border); border-radius: 8px; background: #fff; display: grid; place-content: center; cursor: pointer; }
+.setuju input[aria-invalid] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.setuju input::after { content: ""; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: translateY(-2px) rotate(45deg); visibility: hidden; }
+.setuju input:checked { background: var(--mint); }
+.setuju input:checked::after { visibility: visible; }
+.baca-dulu { margin: 12px 0 0 38px; }
+/* Taller tap areas that move no text: the first link grows up, the second down, so they never overlap. */
+.baca-dulu a:first-of-type { padding-top: 12px; }
+.baca-dulu a:last-of-type { padding-bottom: 12px; }
+.tempat-galat { min-height: 20px; margin: 12px 0 0 38px; font-size: 14px; }
+.kirim .hint { margin-top: 16px; }
+
+/* ---------- Legal pages: one reading column ---------- */
+.kolom { max-width: 720px; margin: 0 auto; padding: 24px 24px 48px; }
+.kolom > * + * { margin-top: 16px; }
+.kolom h1 { font-size: 28px; line-height: 1.12; font-weight: 700; }
+.kolom h1 + p, .kolom h2 + :is(p, ul) { margin-top: 12px; }
+.kolom h2 { font-size: 20px; line-height: 1.25; font-weight: 700; margin-top: 28px; }
+.kolom h2 + table { margin-top: 8px; }
+.kolom :is(p, li) { line-height: 1.55; }
+.kolom ul { display: grid; gap: 8px; padding-left: 20px; }
+.kolom table { width: 100%; border-collapse: collapse; }
+.kolom :is(th, td) { padding: 10px 12px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px dashed #bcbb9c; font-size: 15px; line-height: 1.45; }
+.draf { padding: 12px 16px; border-radius: 12px; background: #fbe3a4; font-weight: 600; }
+.kembali { width: max-content; min-height: 44px; padding: 0 15px; }
+
+@media (min-width: 881px) {
+  .masuk { height: 100vh; min-height: 0; align-items: center; justify-content: center; }
+  .masuk::before { background-image: url(/img/kota-lebar.jpg); }
+  .masuk .brand { position: absolute; left: 40px; top: 32px; margin: 0; height: auto; font-size: 56px; -webkit-text-stroke-width: 6px; }
+  .brand span { font-size: 14px; }
+  .kertas, .tinggi .kertas { flex: none; width: 460px; max-height: 96vh; margin: 0; overflow: auto; padding: 24px 32px; border: 2px solid var(--border); border-radius: 25px; box-shadow: 0 3px 0 var(--border), 0 7px 18px #302c2335; scrollbar-width: thin; scrollbar-color: #98bea9 transparent; }
+  .kolom { padding: 48px 24px 72px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
