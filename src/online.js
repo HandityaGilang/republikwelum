@@ -81,8 +81,9 @@ export async function sendLook(look){
  emit('look')
  return saved
 }
-// A resident who never saved a look gets the same starter look on every device.
-export const myLook=()=>state.me.look??preset(Number(state.me.ktw.slice(4)))
+// Follows the KTW number, so a resident who never saved a look gets the same starter look on every device.
+export const starterLook=()=>preset(Number(state.me.ktw.slice(4)))
+export const myLook=()=>state.me.look??starterLook()
 
 // The next two arrivals. /city names the next departure only, so the vehicle already on its way comes from
 // the shared schedule, without a passenger count.

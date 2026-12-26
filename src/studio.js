@@ -4,7 +4,7 @@ import {stores,tryLook,exclusive,stock,blocksHat} from './shopping.js'
 import * as T from 'three'
 import {groups,options,colors,normalize,saveLook,loadLook,preset} from './wardrobe.js'
 import {makeAvatar} from './avatar.js'
-import {myLook,online,sendLook} from './online.js'
+import {myLook,online,sendLook,starterLook} from './online.js'
 const $=id=>document.getElementById(id)
 const swatchNames={skin:['Porselen','Kuning langsat','Madu','Sawo matang','Karamel','Cokelat','Kopi'],tint:['Hitam','Cokelat tua','Kastanye','Keemasan','Abu perak','Burgundi','Biru tua','Ungu'],top:['Kunyit','Toska','Merah','Salem','Krem','Biru','Arang','Ungu','Hijau'],bottom:['Gelap','Denim','Cokelat','Khaki','Zaitun','Mawar','Laut','Putih'],extra:['Merah','Hijau','Emas','Kopi','Biru tua','Krem','Mawar','Langit']}
 swatchNames.inner=swatchNames.top
@@ -152,7 +152,7 @@ export function studio(onSave){
  for(const k of Object.keys(options))p[k]=Math.floor(Math.random()*(options[k].length-1))
  draft=normalize(p,citizen.id);yaw=0;rebuild();showFields()
  }
- $('sReset').onclick=()=>{draft=store?{...citizen.look}:preset(citizen.id);yaw=0;rebuild();showFields();if(store)updatePrice()}
+ $('sReset').onclick=()=>{draft=store?{...citizen.look}:online?starterLook():preset(citizen.id);yaw=0;rebuild();showFields();if(store)updatePrice()}
  $('sSave').onclick=async()=>{
  const sent=draft
  let saved=false,worn=draft
