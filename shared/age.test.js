@@ -15,7 +15,7 @@ test('born one day later is under age', () => {
 });
 
 test('impossible, malformed and future dates are invalid', () => {
-  for (const date of ['2010-02-30', '26-12-2008', '2027-01-01']) {
+  for (const date of ['2010-02-30', '26-12-2008', '2027-01-01', '1800-01-01']) {
     assert.equal(ageProblem(date, noon, 18), 'birth_invalid', date);
   }
 });

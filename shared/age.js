@@ -1,6 +1,8 @@
 // Age rules, by the WIB (UTC+7) calendar date. birthDate is YYYY-MM-DD.
 
 const WIB_OFFSET = 7 * 60 * 60 * 1000;
+// Older than anyone alive: a mistyped year such as 1800 or 0199 is a wrong date, not a resident.
+const MAX_AGE = 120;
 
 // [year, month, day], or null when the text is not a real date.
 function parseDate(text) {
@@ -23,5 +25,7 @@ export function ageOn(birthDate, nowMs) {
 export function ageProblem(birthDate, nowMs, minAge) {
   const today = new Date(nowMs + WIB_OFFSET).toISOString().slice(0, 10);
   if (!parseDate(birthDate) || birthDate > today) return 'birth_invalid';
-  return ageOn(birthDate, nowMs) < minAge ? 'under_age' : null;
+  const age = ageOn(birthDate, nowMs);
+  if (age > MAX_AGE) return 'birth_invalid';
+  return age < minAge ? 'under_age' : null;
 }
