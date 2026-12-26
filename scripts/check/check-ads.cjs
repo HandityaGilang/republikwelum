@@ -40,13 +40,14 @@ function stop(server){
 }
 
 async function seed(slot){
+ const radio=slot==='radio-break'
  const now=Date.now(),dates={startsAt:now-60000,endsAt:now+86400000}
  const {id:advertiserId}=await post('/api/admin/advertisers',{name:'Teh Walang '+slot})
  const {id,reportToken}=await post('/api/admin/campaigns',{advertiserId,name:'Uji hitungan',status:'active',...dates})
  const image=await sharp({create:{width:800,height:400,channels:3,background:'#f5c842'}}).png().toBuffer()
  const form=new FormData()
- for(const [key,value] of Object.entries({campaign_id:id,kind:'billboard',brand:'Teh Walang',click_url:'https://tehwalang.example/'}))form.append(key,String(value))
- form.append('file',new Blob([image],{type:'image/png'}),'baliho.png')
+ for(const [key,value] of Object.entries({campaign_id:id,kind:radio?'radio':'billboard',brand:'Teh Walang',click_url:'https://tehwalang.example/'}))form.append(key,String(value))
+ form.append('file',radio?new Blob([fs.readFileSync('assets/audio/Dimas-4.mp3')],{type:'audio/mpeg'}):new Blob([image],{type:'image/png'}),radio?'spot.mp3':'baliho.png')
  const creative=await call('/api/admin/creatives',{method:'POST',body:form})
  await post('/api/admin/creatives/'+creative.id+'/approve',{})
  await post('/api/admin/placements',{creativeId:creative.id,slot,...dates})
@@ -59,7 +60,7 @@ async function seed(slot){
  try{
   server=await serve(temporary)
   // Billboard 2: the map entry "Baliho Bapak Negara" puts the camera in front of it.
-  const token=await seed('billboard-2'),behind=await seed('billboard-3')
+  const token=await seed('billboard-2'),behind=await seed('billboard-3'),spot=await seed('radio-break')
   // The server drops events from a browser that calls itself headless. Set at launch, because a context's own
   // userAgent does not reach the page-hide send.
   const userAgent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
@@ -157,6 +158,34 @@ async function seed(slot){
   await s.page.waitForTimeout(3000)
   await posted
   await expect('the same board, clear',1,1,behind)
+  await s.context.close()
+
+  // Close enough to fill 2% of the screen, but the camera looks down at 65 degrees to the face.
+  s=await session();posted=s.page.posted()
+  await drag(s.page,'right',0,122)
+  await s.page.waitForTimeout(1500)
+  for(let i=0;i<5;i++)await drag(s.page,'left',22,168)
+  await posted
+  await s.page.waitForTimeout(POST_MS+2000)
+  await expect('steep but near',5,3)
+  await s.context.close()
+
+  for(const [title,muted,counts] of [['a spot heard to its end',false,[1,1,0]],['a muted spot',true,[1,1,1]]]){
+   s=await session()
+   if(muted)await s.page.click('#mute')
+   // Three songs end, then the presenter's part: the sponsored spot is next.
+   for(const id of ['fmMusic','fmMusic','fmMusic','fmVoice']){
+    await s.page.waitForFunction(id=>{const a=document.getElementById(id);return !a.paused&&a.currentTime>.1},id)
+    await s.page.evaluate(id=>document.getElementById(id).dispatchEvent(new Event('ended')),id)
+   }
+   await s.page.waitForFunction(()=>document.getElementById('fmVoice').src.includes('/ads/file/'))
+   await s.page.waitForFunction(()=>!document.getElementById('fmMusic').paused)
+   await s.page.waitForTimeout(POST_MS+2000)
+   const {totals}=await call('/api/report/'+spot)
+   assert.deepEqual([totals.played,totals.completed,totals.muted],counts,title)
+   console.log('OK',title+':',counts.join('/'),'played/completed/muted so far')
+   await s.context.close()
+  }
   console.log('Ad counts from camera to report OK')
  }finally{
   await browser?.close()
