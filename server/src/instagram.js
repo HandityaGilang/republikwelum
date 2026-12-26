@@ -112,6 +112,9 @@ function signed(raw,header,secret){
 async function receive(request,env,{now}){
  const raw=Buffer.from(await request.arrayBuffer())
  if(!signed(raw,request.headers.get('X-Hub-Signature-256'),env.IG_APP_SECRET))fail(401,'bad_signature')
+ // One intake path at a time. Nothing confirms that the webhook's mid equals the polled message id, and
+ // answering a message on both paths would send a second link that cancels the first.
+ if(env.IG_POLL==='1')return new Response('EVENT_RECEIVED')
  let body
  try{body=JSON.parse(raw.toString('utf8'))}catch{fail(400,'bad_json')}
  for(const entry of body?.entry??[])for(const event of entry.messaging??[]){
@@ -168,6 +171,14 @@ async function poll(env,now){
   }
   if(complete)await claim(env.DB,marker,now)
  }
+}
+
+// Messages older than Meta's 24-hour window are never answered, so their records can go after two days.
+export async function cleanupDms(db,now){
+ await db.batch([
+  db.prepare('DELETE FROM dm_seen WHERE seen_at<?1').bind(now-2*WINDOW_MS),
+  db.prepare("DELETE FROM rate WHERE key LIKE 'help:%' AND n<?1").bind(now-HOUR_MS)
+ ])
 }
 
 // Never throws: arrivals and cleanup run after this in the same cron tick.

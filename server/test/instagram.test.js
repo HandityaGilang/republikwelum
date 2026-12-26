@@ -198,6 +198,11 @@ describe('polling',()=>{
   expect(await linksOf('poll1')).toHaveLength(1)
   expect(await linksOf(us.id)).toHaveLength(0)
  })
+ it('leaves a webhook message to the poll while polling is on',async()=>{
+  await webhook(bodyOf(event('excl',{mid:'m-excl',text:'MASUK'})),undefined,{IG_POLL:'1'})
+  expect(await sent('excl')).toHaveLength(0)
+  expect(await linksOf('excl')).toHaveLength(0)
+ })
  it('gives one reply for a message the webhook already delivered',async()=>{
   const now=Date.now()
   await webhook(bodyOf(event('both',{mid:'m-both',text:'MASUK'},now)))

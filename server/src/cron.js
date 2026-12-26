@@ -1,15 +1,23 @@
-import {pollConversations} from './instagram.js'
+import {pollConversations,cleanupDms} from './instagram.js'
 import {processArrivals} from './queue.js'
 import {rollup} from './ads.js'
 import {cleanupLinks} from './links.js'
 import {cleanupSessions} from './sessions.js'
 import {cleanupSearches} from './residents.js'
 
+// Each step runs even if an earlier one failed: a broken roll-up must not stop arrivals.
 export async function tick(env,now){
- await pollConversations(env,now)
- await processArrivals(env.DB,now)
- await rollup(env.DB,now)
- await cleanupLinks(env.DB,now)
- await cleanupSessions(env.DB,now)
- await cleanupSearches(env.DB,now)
+ const steps=[
+  ['poll',()=>pollConversations(env,now)],
+  ['arrivals',()=>processArrivals(env.DB,now)],
+  ['rollup',()=>rollup(env.DB,now)],
+  ['links',()=>cleanupLinks(env.DB,now)],
+  ['sessions',()=>cleanupSessions(env.DB,now)],
+  ['searches',()=>cleanupSearches(env.DB,now)],
+  ['dms',()=>cleanupDms(env.DB,now)]
+ ]
+ for(const [name,step] of steps){
+  try{await step()}
+  catch(error){console.error('cron step failed',name,error.name)}
+ }
 }
