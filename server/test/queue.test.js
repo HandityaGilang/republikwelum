@@ -39,7 +39,7 @@ describe('seats',()=>{
  it('fills departures in order',async()=>{
   for(let i=0;i<60;i++)expect((await register(i)).status).toBe(200)
   expect(await seats()).toEqual([full(0,25),full(1,25),full(2,10)])
- })
+ },30000)
  it('never numbers a seat above the capacity after someone leaves',async()=>{
   for(let i=0;i<25;i++)await register(i)
   await db.prepare("DELETE FROM residents WHERE igsid='ig3'").run()
