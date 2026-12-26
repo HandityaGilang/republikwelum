@@ -154,6 +154,8 @@
   :root .n, :root .n :is(button, input:not([type=radio]), select) { font-size: 17px; }
   .n .hal { padding: 0 56px 56px; }
 }
+/* No room beside the button: the message gets a reserved line of its own. */
+@media (max-width: 1279px) { .n .atur .ket { grid-column: 1 / -1; min-height: 48px; } }
 @media (max-width: 760px) {
   .n .atur { grid-template-columns: 1fr 1fr; gap: 12px; }
   .n .atur > :first-child { grid-column: 1 / -1; }
