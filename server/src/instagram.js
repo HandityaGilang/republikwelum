@@ -9,6 +9,8 @@ import {COPY,BUTTON_TITLE} from './bot-copy.js'
 const VERSION='v27.0'
 const HOUR_MS=3600000
 const WINDOW_MS=24*HOUR_MS
+// Per cron tick: keeps one run short of the Worker's subrequest limit and Meta's Conversations limit.
+const POLL_CALLS=40
 const WEBHOOK_PATH='/webhooks/instagram'
 
 const sha256=text=>createHash('sha256').update(String(text)).digest()
@@ -18,6 +20,7 @@ async function claim(db,mid,now){
  const result=await db.prepare('INSERT OR IGNORE INTO dm_seen (mid,seen_at) VALUES (?1,?2)').bind(mid,now).run()
  return result.meta.changes===1
 }
+const seen=async(db,mid)=>await db.prepare('SELECT 1 FROM dm_seen WHERE mid=?1').bind(mid).first()!==null
 
 // Returns the response body, or null after logging. Neither paths nor bodies are logged: they hold ids.
 async function graph(env,what,path,init={}){
@@ -121,7 +124,56 @@ async function receive(request,env,{now}){
  return new Response('EVENT_RECEIVED')
 }
 
-export async function pollConversations(env,now){}
+// The docs show both Unix times and ISO 8601 strings.
+function millis(value){
+ const number=Number(value)
+ if(!Number.isFinite(number))return Date.parse(value)
+ return number<1e12?number*1000:number
+}
+
+async function poll(env,now){
+ // Without it the account's own messages cannot be told apart, and the bot would answer itself.
+ const account=env.IG_ACCOUNT_ID
+ if(!account)return console.error('instagram poll needs IG_ACCOUNT_ID')
+ let calls=0
+ const get=(what,path)=>{calls++;return graph(env,what,path)}
+ const list=await get('conversations','/me/conversations?platform=instagram')
+ for(const conversation of list?.data??[]){
+  if(now-millis(conversation.updated_time)>=WINDOW_MS)continue
+  // An unchanged conversation that was handled in full costs no further call.
+  const marker='conversation:'+conversation.id+':'+conversation.updated_time
+  if(await seen(env.DB,marker))continue
+  if(calls>=POLL_CALLS)return
+  const detail=await get('messages','/'+encodeURIComponent(conversation.id)+'?fields=messages')
+  if(!detail)continue
+  let complete=true
+  // Meta gives details for the 20 newest messages only.
+  const recent=(detail.messages?.data??[]).slice(0,20).filter(item=>!(now-millis(item.created_time)>=WINDOW_MS))
+  for(const item of recent.reverse()){
+   if(await seen(env.DB,item.id))continue
+   if(calls>=POLL_CALLS)return
+   const message=await get('message','/'+encodeURIComponent(item.id)+'?fields=id,created_time,from,to,message')
+   if(!message){complete=false;continue}
+   const from=message.from?.id
+   if(from===account||!message.message)await claim(env.DB,item.id,now)
+   else if(from&&message.to?.data?.some(to=>to.id===account))
+    await intake(env,{igsid:from,mid:item.id,text:message.message,at:millis(message.created_time),now})
+   else{
+    // Not claimed: a wrong IG_ACCOUNT_ID must not mark messages the webhook still has to answer.
+    complete=false
+    console.error('instagram poll: message not addressed to IG_ACCOUNT_ID')
+   }
+  }
+  if(complete)await claim(env.DB,marker,now)
+ }
+}
+
+// Never throws: arrivals and cleanup run after this in the same cron tick.
+export async function pollConversations(env,now){
+ if(env.IG_POLL!=='1')return
+ try{await poll(env,now)}
+ catch(error){console.error('instagram poll failed',error.name)}
+}
 
 // Development only. The pretend sender's follow answer stays in memory: no table holds it.
 const pretendFollows=new Map()

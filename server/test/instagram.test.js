@@ -2,7 +2,7 @@ import {env} from 'cloudflare:workers'
 import {createExecutionContext} from 'cloudflare:test'
 import {describe,it,expect,vi,beforeEach,afterEach} from 'vitest'
 import worker from '../src/index.js'
-import {handleMessage} from '../src/instagram.js'
+import {handleMessage,pollConversations} from '../src/instagram.js'
 import {peekLink} from '../src/links.js'
 
 const ORIGIN=env.PUBLIC_ORIGIN
@@ -167,5 +167,57 @@ describe('messages',()=>{
   expect(stored).not.toContain('is_user_follow_business')
   // The access token travels in a header, never in a URL.
   for(const request of graphCalls)expect(request.url).not.toContain(env.IG_ACCESS_TOKEN)
+ })
+})
+
+describe('polling',()=>{
+ const poll=(now,vars={})=>pollConversations({...env,IG_POLL:'1',...vars},now)
+ const us={id:env.IG_ACCOUNT_ID}
+ // A conversation as the Conversations API gives it, newest message first.
+ function conversation(id,messages){
+  override=request=>{
+   const path=new URL(request.url).pathname.split('/').pop()
+   if(path==='conversations')return Response.json({data:[{id,updated_time:messages[0].created_time}]})
+   if(path===id)return Response.json({id,messages:{data:messages.map(({id,created_time})=>({id,created_time}))}})
+   const found=messages.find(message=>message.id===path)
+   return found?Response.json(found):null
+  }
+ }
+ const from=(id,igsid,text,at)=>({id,created_time:new Date(at).toISOString().replace(/\.\d+Z$/,'+0000'),
+  from:{id:igsid,username:'nama.rahasia'},to:{data:[igsid===us.id?{id:'orang'}:us]},message:text})
+
+ it('does nothing unless switched on',async()=>{
+  await pollConversations(env,NOW)
+  expect(graphCalls).toHaveLength(0)
+ })
+ it('answers each incoming message once, and none of its own or older than a day',async()=>{
+  conversation('c1',[from('m-p3',us.id,'MASUK',NOW-1000),from('m-p2','poll1','MASUK',NOW-2000),from('m-p1','poll1','MASUK',NOW-DAY)])
+  await poll(NOW)
+  await poll(NOW+60000)
+  expect(await sent('poll1')).toHaveLength(1)
+  expect(await linksOf('poll1')).toHaveLength(1)
+  expect(await linksOf(us.id)).toHaveLength(0)
+ })
+ it('gives one reply for a message the webhook already delivered',async()=>{
+  const now=Date.now()
+  await webhook(bodyOf(event('both',{mid:'m-both',text:'MASUK'},now)))
+  conversation('c2',[from('m-both','both','MASUK',now)])
+  await poll(now+1000)
+  expect(await sent('both')).toHaveLength(1)
+  expect(await linksOf('both')).toHaveLength(1)
+ })
+ it('leaves a message alone when it is not addressed to the configured account',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{})
+  conversation('c3',[from('m-wrong','poll3','MASUK',NOW)])
+  await poll(NOW,{IG_ACCOUNT_ID:'2000000000000000'})
+  expect(graphCalls.filter(request=>request.method==='POST')).toHaveLength(0)
+  expect(await all("SELECT * FROM dm_seen WHERE mid='m-wrong'")).toHaveLength(0)
+ })
+ it('does not throw when Meta is down, so the rest of the cron tick runs',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{})
+  override=()=>{throw Error('down')}
+  await expect(poll(NOW)).resolves.toBeUndefined()
+  override=()=>Response.json({data:'bukan daftar'})
+  await expect(poll(NOW)).resolves.toBeUndefined()
  })
 })
