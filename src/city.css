@@ -294,7 +294,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 
 /* Live city only: resident-ui.js builds these and sets body.online. The design is docs/prototype/game.css. */
 .num{font-variant-numeric:tabular-nums;display:inline-block;text-align:center}
-.online #people .num{min-width:3ch}
+.online #people .num{min-width:4.6ch}
 .online #time{min-width:112px;font-variant-numeric:tabular-nums}
 .online #arrival strong{width:68px;text-align:center;letter-spacing:0;font-variant-numeric:tabular-nums}
 .online #note{line-height:1.35;padding:10px 18px;border-radius:22px;z-index:2}
@@ -338,8 +338,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 .rw .risk:hover{background:#fbe6d9}
 .rw .ib{padding:0;background:#f2e8cf}
 .rw .pair{display:grid;gap:12px}
-.rw .x{position:absolute;top:12px;right:12px;width:44px;min-height:44px;padding:0;background:#f2e6c9;margin:0}
-.rw .x svg{width:16px;height:16px;stroke-width:3}
+.rw .x{position:absolute;top:12px;right:12px;width:44px;min-height:44px;padding:0;font-size:25px;background:#f2e6c9;margin:0}
 #popup:has(.rw){width:min(410px,92vw);max-width:none;max-height:90dvh;scrollbar-width:thin;scrollbar-color:#98bea9 transparent}
 #popup:has(.rw) #close{width:44px;min-height:44px;top:12px;right:12px}
 #popup:has(.bare) #close{display:none}
@@ -422,6 +421,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 .rw .route dd,.rw .facts dd{font-weight:600}
 .rw .facts{display:grid;grid-template-columns:92px 1fr;gap:10px 14px}
 .rw .facts dt{color:#3b605c}
+#found .wide{margin-top:16px}
 #found{height:300px;overflow:auto;margin-inline:-10px;padding:0 10px;scrollbar-width:thin;scrollbar-color:#98bea9 transparent}
 .rw .people{margin:12px -10px 0}
 .rw .people li+li{border-top:1px dashed #bcbb9c}
@@ -447,6 +447,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
  .sheetOpen :is(#radio,#tools,#stick,#djGreeting),.sheetOpen #figureCard:not([hidden])~#sheet{display:none!important}
 }
 @media(max-width:360px){
+ .online #people .num{min-width:3ch}
  #popup:has(.rw){padding:20px}
  .rw .self{grid-template-columns:52px 1fr}
  .rw .self button{grid-column:1/-1}

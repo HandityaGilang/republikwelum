@@ -17,8 +17,7 @@ const paths={
  right:'M9 6L15 12L9 18',left:'M15 6L9 12L15 18',down:'M6 9L12 15L18 9',
  copy:'M8 8H20V20H8ZM16 8V4H4V16H8',check:'M4 12L10 18L20 6',
  out:'M10 4H4V20H10M15 8L19 12L15 16M19 12H9',
- trash:'M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17',
- x:'M5 5L19 19M19 5L5 19'
+ trash:'M4 6H20M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17'
 }
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';')
@@ -52,7 +51,7 @@ const vehicles={
 // One picture per look, drawn by a renderer that lives only as long as the shot.
 let drawn=null,picture=''
 function portrait(){
- const look=myLook(),key=JSON.stringify(look)
+ const look={...myLook(),bag:0},key=JSON.stringify(look)
  if(key===drawn)return picture
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
  renderer.setSize(276,324,false)
@@ -315,7 +314,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
  // ---- Homes ----
  const free=()=>sites.reduce((n,site)=>n+vacancies(site,occupied(null)).length,0)
  function invite(){
-  showSheet('hunian','<button class="x" data-close aria-label="Nanti saja" title="Nanti saja">'+icon('x')+'</button><h2>Pilih hunian pertamamu</h2><p class="lead">Rumah, kos, atau apartemen, semuanya gratis. Masih ada '+free()+' tempat kosong, satu untuk tiap warga.</p><button class="act" id="seeHomes">Lihat peta hunian</button>','Ajakan pilih hunian')
+  showSheet('hunian','<button class="x" data-close aria-label="Nanti saja" title="Nanti saja">×</button><h2>Pilih hunian pertamamu</h2><p class="lead">Rumah, kos, atau apartemen, semuanya gratis. Masih ada '+free()+' tempat kosong, satu untuk tiap warga.</p><button class="act" id="seeHomes">Lihat peta hunian</button>','Ajakan pilih hunian')
   sheet.querySelector('[data-close]').onclick=()=>showSheet(null)
   on('seeHomes',()=>{showSheet(null);homes().show()})
  }
@@ -376,7 +375,12 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   let people,problem
   try{people=await find(q)}catch(e){problem=e.code}
   if(mine!==turn||!$('found'))return // A newer search, or the book is closed.
-  if(problem)message(problem==='slow_down'?'Terlalu banyak pencarian dalam waktu singkat. Tunggu satu menit, lalu coba lagi.':'Pencarian gagal karena koneksi terputus. Coba sebentar lagi, ya.',true)
+  if(problem==='slow_down')message('Terlalu banyak pencarian dalam waktu singkat. Tunggu satu menit, lalu coba lagi.',true)
+  else if(problem){
+   message('Pencarian gagal karena koneksi terputus. Coba sebentar lagi, ya.',true)
+   $('found').insertAdjacentHTML('beforeend','<button class="soft wide" id="searchAgain">Coba lagi</button>')
+   on('searchAgain',search)
+  }
   else if(people.length)list('Nama berawalan “'+esc(q)+'”',people)
   else message('Belum ada warga dengan nama itu. Periksa ejaannya, atau ajak dia pindah ke Welakarta.')
  }
