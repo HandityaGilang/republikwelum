@@ -54,7 +54,7 @@ const get=path=>worker.fetch(new Request(env.PUBLIC_ORIGIN+path),env,createExecu
 describe('report',()=>{
  it('totals what was recorded, by WIB day and slot, for this campaign only',async()=>{
   await seed()
-  expect(await reportData(env.DB,TOKEN,SECOND)).toEqual({campaign:'Kampanye Contoh',advertiser:'Toko Contoh',from:0,to:SECOND+400*DAY,timeZone:'WIB',rows:ROWS,totals:TOTALS})
+  expect(await reportData(env.DB,TOKEN,SECOND)).toEqual({campaign:'Kampanye Contoh',advertiser:'Toko Contoh',from:0,to:SECOND+400*DAY,timeZone:'WIB',sessionsNote:'daily',rows:ROWS,totals:TOTALS})
  })
  it('gives the same figures before and after the roll-up, and across a partial one',async()=>{
   await seed()

@@ -34,7 +34,7 @@ export async function reportData(db,token,now){
   groups.get(key).count[kind]=n
   sum[kind]=(sum[kind]??0)+n
  }
- return {campaign:campaign.name,advertiser:campaign.advertiser,from:campaign.starts_at,to:campaign.ends_at,timeZone:'WIB',
+ return {campaign:campaign.name,advertiser:campaign.advertiser,from:campaign.starts_at,to:campaign.ends_at,timeZone:'WIB',sessionsNote:'daily',
   rows:[...groups.values()].map(({day,slot,count})=>({day,slot,...figures(count)})),totals:figures(sum)}
 }
 
@@ -44,7 +44,7 @@ async function report(env,{params,now}){
 
 const COLUMNS=[['Tanggal (WIB)','day'],['Penempatan','slot'],['Impresi','impressions'],['Impresi terlihat','viewable'],
  ['Impresi tidak terlihat','nonviewable'],['Impresi tidak terukur','undetermined'],['Rasio terukur','measuredRate'],
- ['Rasio terlihat','viewableRate'],['Sesi','sessions'],['Klik','clicks'],['Pemutaran','played'],
+ ['Rasio terlihat','viewableRate'],['Sesi (per hari per slot)','sessions'],['Klik','clicks'],['Pemutaran','played'],
  ['Pemutaran selesai','completed'],['Pemutaran tanpa suara','muted']]
 
 // Every value is a day, a slot id or a number, so none needs quoting. A missing rate is left empty.
