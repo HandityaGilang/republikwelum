@@ -144,7 +144,7 @@ the Conversations API on the scheduled trigger. The handler does not know which 
 | Other browser | A resident inside Instagram's browser can make one more single-use, 10-minute link to open in Chrome or Safari | Instagram's browser keeps its own cookies |
 
 First use of a link by an unknown sender shows the registration form: display name (2 to 24
-characters, letters, digits, space, dot, underscore; unique ignoring case; a small blocklist), date
+characters, Latin letters, digits, space, dot, underscore; unique ignoring case; a small blocklist), date
 of birth (refused under `MIN_AGE`; only the fact of passing and the birth year are stored), and an
 unticked consent box with the consent line and links to the privacy page and the retention table.
 Submitting it creates the resident and the ticket in one database batch. A known sender skips the form.
