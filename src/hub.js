@@ -1,5 +1,6 @@
 import {station} from './fm.js'
 import {flight} from './flight.js'
+import {nextArrivals,onChange,online,serverNow,state} from './online.js'
 const $=id=>document.getElementById(id)
 const paths={
  train:'M5 16V6Q5 3 9 3H15Q19 3 19 6V16Q19 18 17 18H7Q5 18 5 16ZM5 11H19M12 4V11M8 14V14.4M16 14V14.4M8 18L5 21M16 18L19 21',
@@ -30,6 +31,8 @@ export function position(route,time,object,index=0){
  const approach=Math.max(0,1-left/17),depart=age===-Infinity?1:Math.max(0,(age-10)/18)
  object.position.x=approach>0?2-128*(1-approach)**1.6:2+137*Math.min(1,depart)**1.55
 }
+const escape=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';')
+const wib=at=>new Date(at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' WIB'
 export function cityHub({city,panel,notify,travel,arrive,coordinates}){
  const popup=$('popup')
  const items=[
@@ -40,6 +43,24 @@ export function cityHub({city,panel,notify,travel,arrive,coordinates}){
  ]
  let time=0,second=-1
  const last=schedule.map(()=>0),warned=schedule.map(()=>0)
+ // Online, the news and the timetable are the server's. The two rows are the next arrivals, soonest first.
+ const stories=()=>online&&state.city?.news.length?state.city.news.map(({at,kind,text,district})=>
+  [kind==='arrival'?'Kedatangan':'Kota',escape(text),'',wib(at),city.areas.findIndex(([name])=>name===district)]):items
+ const trips=()=>!online?schedule.map(r=>({...r,left:Math.ceil(journey(r,time).left)})):!state.city?[]:
+  nextArrivals(state.city.next,serverNow()).map(a=>({...schedule[a.vehicle==='kereta'?0:1],count:a.count,left:Math.ceil((a.arriveAt-serverNow())/1000)}))
+ let shown=''
+ const timetable=()=>trips().map(r=>r.type+r.count).join()
+ if(online){
+  let newest=state.city&&(state.city.news[0]?.at??0)
+  onChange(what=>{
+   if(what!=='city')return
+   const last=state.city.news[0],fresh=newest!==null&&last?.at>newest
+   newest=last?.at??0
+   if(!fresh)return
+   notify(last.text)
+   if(popup.open&&$('newsList'))news();else $('press').classList.add('unread')
+  })
+ }
  $('area').innerHTML=icon('pin')+city.name+icon('arrow')
  $('press').innerHTML=icon('paper')+'Berita'
  $('press').classList.add('unread')
@@ -62,24 +83,26 @@ export function cityHub({city,panel,notify,travel,arrive,coordinates}){
  }
  function tabs(tab){
  const info=tab==='news'
- panel('<small>'+city.name.toUpperCase()+' · SIMULASI KOTA</small><h2>Kabar Welum</h2><div id="tabs"><button id="bulletin" aria-pressed="'+info+'">Berita</button><button id="arrivals" aria-pressed="'+!info+'">Kedatangan</button></div><section id="'+(info?'newsList':'board')+'"></section>')
+ panel('<small>'+city.name.toUpperCase()+(online?'':' · SIMULASI KOTA')+'</small><h2>Kabar Welum</h2><div id="tabs"><button id="bulletin" aria-pressed="'+info+'">Berita</button><button id="arrivals" aria-pressed="'+!info+'">Kedatangan</button></div><section id="'+(info?'newsList':'board')+'"></section>')
  $('bulletin').onclick=()=>tabs('news')
  $('arrivals').onclick=()=>tabs('arrival')
  if(info)news();else{
- $('board').innerHTML=schedule.map(({name,place,count,area,type},i)=>'<button data-loc="'+area+'">'+icon(type)+'<span>'+name+'<em>'+place+' · '+count+' warga</em></span><strong id="timer'+i+'"></strong></button>').join('')+'<p>Ketuk perjalanan untuk melihat lokasinya. Angka ini menghitung waktu sampai rombongan berikutnya tiba.</p>'
+ shown=timetable()
+ $('board').innerHTML=online&&!state.city?'<p>Jadwal belum bisa dimuat.</p>':trips().map(({name,place,count,area,type},i)=>'<button data-loc="'+area+'">'+icon(type)+'<span>'+name+'<em>'+place+(count===null?'':' · '+count+' warga')+'</em></span><strong id="timer'+i+'"></strong></button>').join('')+'<p>Ketuk perjalanan untuk melihat lokasinya. Angka ini menghitung waktu sampai rombongan berikutnya tiba.</p>'
  linkAreas();timers()
  }
  }
  function news(){
  $('press').classList.remove('unread')
- $('newsList').innerHTML=items.map(([tag,head,body,when,area])=>'<article><small>'+tag.toUpperCase()+' · '+(when||'REDAKSI WELUM')+'</small><h3>'+head+'</h3><p>'+body+'</p><button data-loc="'+area+'">'+icon('pin')+city.areas[area][0]+icon('arrow')+'</button></article>').join('')
+ $('newsList').innerHTML=stories().map(([tag,head,body,when,area])=>'<article><small>'+tag.toUpperCase()+' · '+(when||'REDAKSI WELUM')+'</small><h3>'+head+'</h3>'+(body&&'<p>'+body+'</p>')+(area<0?'':'<button data-loc="'+area+'">'+icon('pin')+city.areas[area][0]+icon('arrow')+'</button>')+'</article>').join('')
  linkAreas()
  }
  function timers(){
- const times=schedule.map(r=>Math.ceil(journey(r,time).left))
+ const rows=trips(),times=rows.map(r=>r.left)
+ if(!rows.length){$('nextName').textContent='Kedatangan';$('eta').textContent='--:--';return}
  const i=times[0]<times[1]?0:1
- $('vehicle').innerHTML=icon(schedule[i].type)
- $('nextName').textContent=schedule[i].type==='train'?'Kereta tiba':'Pesawat tiba'
+ $('vehicle').innerHTML=icon(rows[i].type)
+ $('nextName').textContent=rows[i].type==='train'?'Kereta tiba':'Pesawat tiba'
  $('eta').textContent=stamp(times[i])
  $('arrival').classList.toggle('soon',times[i]<=10)
  if(popup.open&&$('board'))times.forEach((n,j)=>$('timer'+j).textContent=stamp(n))
@@ -90,6 +113,10 @@ export function cityHub({city,panel,notify,travel,arrive,coordinates}){
  time=t
  if(second===Math.floor(t))return
  second=Math.floor(t)
+ if(online){
+  if(popup.open&&$('board')&&shown!==timetable())tabs('arrival')
+  timers();return
+ }
  schedule.forEach((r,i)=>{
  const {number,left}=journey(r,t)
  if(left<=10&&warned[i]!==number){warned[i]=number;notify(r.name+' segera tiba di '+r.place)}
