@@ -33,14 +33,14 @@
 [data-proto-frame] .n button.utama { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 [data-proto-frame] .n button.utama:hover:not(:disabled) { background: var(--ink-2); }
 [data-proto-frame] .n button.hapus { background: var(--alarm); border-color: var(--alarm); color: #fff; }
-[data-proto-frame] .n button.hapus:hover { background: #861b13; }
+[data-proto-frame] .n button.hapus:hover:not(:disabled) { background: #861b13; }
 [data-proto-frame] .n button.ikon { width: 36px; min-height: 36px; padding: 0; }
 [data-proto-frame] .n button.ikon.buang { color: var(--alarm); }
 [data-proto-frame] .n button:disabled { opacity: .45; cursor: not-allowed; }
 [data-proto-frame] .n svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 [data-proto-frame] .n .lebar-tetap { min-width: 214px; }
 [data-proto-frame] .n :is(input:not([type=radio]), select, textarea) { font: 400 16px/1.4 var(--sans); color: var(--ink); width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; background: var(--field); border: 1px solid var(--cmp); border-radius: 2px; caret-color: var(--ink); }
-.n .berkas { display: flex; align-items: center; gap: 12px; }
+.n .berkas { display: flex; align-items: center; gap: 16px; }
 [data-proto-frame] .n select:not([multiple]) { appearance: none; padding-right: 34px; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 10px center / 18px no-repeat; }
 [data-proto-frame] .n .salah :is(input, select) { border-color: var(--alarm); box-shadow: 0 0 0 1px var(--alarm); }
 .n .f { display: grid; gap: 12px; align-content: start; }
@@ -128,11 +128,12 @@
 .n .tinjau { width: 100%; aspect-ratio: 2; object-fit: cover; display: block; background: var(--ink); }
 .n .suara-besar { display: flex; align-items: center; gap: 16px; padding: 18px; background: var(--ink); color: var(--paper); }
 [data-proto-frame] .n .suara-besar button { width: 48px; min-height: 48px; padding: 0; border-color: var(--paper); color: var(--paper); }
-[data-proto-frame] .n .suara-besar button:hover { background: var(--ink-2); }
+[data-proto-frame] .n .suara-besar button:hover:not(:disabled) { background: var(--ink-2); }
 .n .suara-besar .garis-putar { flex: 1; height: 4px; background: var(--ink-3); }
 [data-proto-frame] .n .syarat { padding-left: 20px; margin: 0; display: grid; gap: 8px; color: var(--ink-2); }
 
 @container (min-width: 1700px) {
+  #d-materi .dua { min-height: 570px; }
   [data-proto-frame] .n, [data-proto-frame] .n :is(button, input:not([type=radio]), select) { font-size: 17px; }
   .n .hal { padding: 0 56px 56px; }
 }
