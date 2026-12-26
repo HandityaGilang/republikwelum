@@ -18,11 +18,12 @@ import {residences,myHome} from './residences.js'
 import {T,world,lit,glass,batch,sync,open,PI,sin,cos} from './engine.js'
 import {landscape} from './town.js'
 import {traffic} from './traffic.js'
-import {spawnPoint,residents,transport,folks,wander} from './life.js'
+import {spawnPoint,residents,transport,folks,wander,become,cast} from './life.js'
 import {cities} from './welakarta.js'
 import {radio,cityHub,schedule,position} from './hub.js'
 import {bindCamera} from './camera.js'
-import {studio} from './studio.js'
+import {carry,studio} from './studio.js'
+import {allowed,arrived,myLook,onChange,online,start,state} from './online.js'
 const $=id=>document.getElementById(id)
 const paths={
  avatar:'M8 3H6L1 7 4 11 6 10V21H18V10L20 11 23 7 18 3H16C16 8 8 8 8 3Z',
@@ -74,12 +75,14 @@ async function main(){
  batch()
  const canvas=renderer.domElement, clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
  const home=()=>({x:-33,z:6.85,pitch:.61,yaw:-.34,w:Math.min(33,24*innerWidth/innerHeight+3)})
- let goal=home(),cam=home(),mode='view',player=folks[0],ticks=0,run=0,clock=0,elapsed=0,pop=86,drag=null,nextLight=70
+ let goal=home(),cam=home(),mode='view',player=folks[0],ticks=0,run=0,clock=0,elapsed=0,pop=online?state.city?.population??'–':86,drag=null,nextLight=70
  let keys={},joy=[0,0],visited=new Set(),spawnPitch=null
  const chat=localChat(folks,camera,()=>player,()=>mode==='walk',()=>{
   if(mode!=='walk')setMode('walk')
   keys={};joy=[0,0];follow=true
  })
+ const openChat=$('chatToggle').onclick
+ $('chatToggle').onclick=()=>{if(allowed('chat'))openChat()}
  const texture=document.createElement('canvas')
  texture.width=texture.height=128
  const ctx=texture.getContext('2d'),rad=ctx.createRadialGradient(64,64,0,64,64,64)
@@ -141,6 +144,7 @@ async function main(){
  let waiting=null,exitAt=null,fullAt=null
  let follow=true
  function setMode(m){
+ if(m==='walk'&&!allowed('jalan'))return
  $('figureCard').hidden=true
  waiting=null
  follow=true
@@ -166,8 +170,9 @@ async function main(){
  function activateDoor(store){
   if(!store||player.riding||popup.open||$('studio').open)return
   if(store.startsWith('work-')){jobs(store.split('-')[1]);return}
-  if(cafes.has(store)){travelHome('kafe',cafes.get(store));return}
+  if(cafes.has(store)){if(allowed('jalan'))travelHome('kafe',cafes.get(store));return}
   if(store==='home'){homes.show();return}
+  if(!allowed('avatar'))return
   keys={};joy=[0,0];openStudio(player,store)
  }
  const arrows=entranceArrows(camera,doors,activateDoor)
@@ -216,9 +221,9 @@ async function main(){
  setMode('walk')
  p.g.rotation.y=goal.yaw
  goal.pitch=.407;goal.w=touch()?5:7.4
- notify(temporary?'Barang toko hanya dipakai selama sesi ini':saved?'Avatar '+p.name+' tersimpan di browser':'Avatar berlaku untuk sesi ini saja')
+ notify(temporary?'Barang toko hanya dipakai selama sesi ini':saved?'Avatar '+p.name+(online?' tersimpan':' tersimpan di browser'):'Avatar berlaku untuk sesi ini saja')
  })
- $('avatar').onclick=()=>{keys={};joy=[0,0];openStudio(player)}
+ $('avatar').onclick=()=>{if(!allowed('avatar'))return;keys={};joy=[0,0];openStudio(player)}
  function panel(html){content.innerHTML=html;if(!popup.open)popup.showModal();keys={};joy=[0,0]}
  let approach=[]
  function waitAt(s){
@@ -249,12 +254,13 @@ async function main(){
   notify(player.name+' naik Bus 01 · Kursi '+riders.seat.id)
  }
  function leaveBus(){
+  const stop=bus.at||bus.next
   player.riding=false;exitAt=null
   riders.leave(player)
   document.body.classList.remove('riding')
-  standAt(bus.at)
+  standAt(stop)
   if(popup.open)popup.close()
-  notify('Turun di '+bus.at.name)
+  notify('Turun di '+stop.name)
  }
  function nearStop(){
   const {x,z}=player.g.position
@@ -266,6 +272,7 @@ async function main(){
   for(const button of content.querySelectorAll('[data-halte]'))button.onclick=()=>{
    const s=haltes[+button.dataset.halte]
    popup.close()
+   if(!allowed('jalan'))return
    if(player.riding){
     if(bus.at===s)leaveBus()
     else exitAt=s
@@ -313,6 +320,7 @@ async function main(){
  }
  const drawHost=radio(notify,panel,renderer)
  function jobs(key){
+  if(!allowed('kerja'))return
   if(player.riding){notify('Turun dari bus dulu untuk bekerja.');return}
   jobBoard(panel,key,job=>{
    const {x,z}=player.g.position
@@ -326,7 +334,8 @@ async function main(){
    cafe:site,work,
    visitor:{id:player.id,name:player.name,look:player.look},
    residents:folks.map(p=>({look:p.look,stamps:[...(p.visited||[])]})),
-   clock,elapsed,nextLight
+   clock,elapsed,nextLight,
+   ...online&&{savedLook:JSON.stringify(myLook())}
   })
  }
  let beforeMap
@@ -368,12 +377,34 @@ async function main(){
  }
  cam={...goal};notify(name+' · '+city.name)
  }})
- const session=readSession(),site=session?.work?{...session.work,name:"Kembali ke kota"}:cafes.get(session?.cafe?.id),address=site?{site,address:site.name}:myHome()
+ if(online){
+  const point=new T.Vector3()
+  const seen=p=>{const {x,y}=point.copy(p.g.position).project(camera);return Math.abs(x)<1.05&&Math.abs(y)<1.05}
+  const walkers=()=>state.roster.filter(r=>r.ktw!==state.me?.ktw)
+  let resident=false
+  const identify=()=>{
+   if(arrived()===resident)return
+   resident=arrived()
+   if(resident){become(player,{name:state.me.name,ktw:state.me.ktw,look:myLook()});return}
+   // The session ended: back to watching, whatever was open.
+   if(player.riding)leaveBus()
+   beforeMap=null;homes.map.stop()
+   $('studio').close();popup.close();document.querySelector('[data-door=home]')?.remove()
+   setMode('view');become(player)
+  }
+  identify();cast(walkers(),()=>false)
+  onChange(what=>{
+   if(what==='me')identify()
+   if(what==='city'){pop=state.city.population;refreshPop()}
+   if(what==='roster')cast(walkers(),seen)
+  })
+ }
+ const session=online&&!arrived()?null:readSession(),site=session?.work?{...session.work,name:"Kembali ke kota"}:cafes.get(session?.cafe?.id),address=site?{site,address:site.name}:myHome()
  if(session?.visitor&&address){
   history.replaceState(null,'')
   for(const [i,data] of (session.residents||[]).entries()){
    const resident=folks[i]
-   if(!resident)continue
+   if(!resident||online&&i)continue // Online the others are cast from the roster.
    resident.visited=new Set(data.stamps)
    if(Object.keys(resident.look).some(k=>resident.look[k]!==data.look[k]))resident.apply(tryLook(data.look,i))
   }
@@ -390,7 +421,7 @@ async function main(){
   cam={...goal}
   clock=session.clock??0;elapsed=session.elapsed??0;nextLight=session.nextLight??70
   updateStage()
- }else{
+ }else if(!online||arrived()){
   let previous
   try{previous=sessionStorage.getItem('welum.lastSpawn')}catch{}
   const spawn=spawnPoint(folks.filter(p=>p!==player).map(p=>p.g.position),previous)
@@ -407,8 +438,8 @@ async function main(){
  if(session?.visitor&&address)notify(player.name+' · '+address.address)
  $('close').onclick=()=>popup.close()
  popup.onclick=e=>{if(e.target===popup)popup.close()}
- $('help').onclick=()=>panel('<small>REPUBLIK WELUM</small><h2>Keliling Welakarta</h2><p><b>Welakarta</b> membuka peta. Pilih wilayah untuk memindahkan kamera. Dalam mode Jalan, avatarmu ikut pindah.</p><p><b>Kota</b> · Tahan klik kiri dan seret untuk menggeser kamera. Tahan klik kanan dan seret untuk memutar dan memiringkan kamera. Gunakan roda mouse untuk zoom. Di layar sentuh, seret untuk memutar dan cubit untuk zoom.</p><p><b>Jalan</b> · Gunakan WASD, tombol panah atau joystick. Di desktop, tahan Shift sambil bergerak untuk berlari. Setelah kamera digeser, gerakkan avatar untuk mengikutinya lagi. Tekan Enter atau Chat untuk menulis pesan. Hanya warga dalam jarak 8 satuan yang bisa membacanya. Kumpulkan enam cap. Dua perlintasan rel berada di utara Tugu dan di jalan menuju bandara.</p><p><b>Tur</b> · Kamera mengunjungi setiap lokasi. Ketuk jam untuk mengganti cahaya.</p><p>Pilih Bus 01 untuk naik dari halte dan memilih tempat turun. Ada delapan kursi penumpang. Tekan nomor kursi untuk pindah ke kursi kosong. Tekan putar di Welum FM untuk mendengarkan musik dan Dimas. Tombol ••• membuka daftar lagu dan debug penyiar. Ketuk hitung mundur untuk jadwal kereta dan pesawat. Berita memuat kabar kota dan kedatangan terbaru.</p><p>Ketuk jumlah penduduk lalu Tokoh Welum untuk menyapa lima tokoh kota. Ketuk jumlah penduduk untuk memilih warga, lalu Avatar untuk mengedit tampilannya. Data warga, berita dan perjalanan adalah simulasi lokal yang direset saat halaman dimuat ulang.</p>')
- function refreshPop(){$('people').innerHTML=icon('people')+pop;if($('citizenCount')){$('citizenCount').textContent=pop;$('passiveCount').textContent=pop-folks.length}}
+ $('help').onclick=()=>panel('<small>REPUBLIK WELUM</small><h2>Keliling Welakarta</h2><p><b>Welakarta</b> membuka peta. Pilih wilayah untuk memindahkan kamera. Dalam mode Jalan, avatarmu ikut pindah.</p><p><b>Kota</b> · Tahan klik kiri dan seret untuk menggeser kamera. Tahan klik kanan dan seret untuk memutar dan memiringkan kamera. Gunakan roda mouse untuk zoom. Di layar sentuh, seret untuk memutar dan cubit untuk zoom.</p><p><b>Jalan</b> · Gunakan WASD, tombol panah atau joystick. Di desktop, tahan Shift sambil bergerak untuk berlari. Setelah kamera digeser, gerakkan avatar untuk mengikutinya lagi. Tekan Enter atau Chat untuk menulis pesan. Hanya warga dalam jarak 8 satuan yang bisa membacanya. Kumpulkan enam cap. Dua perlintasan rel berada di utara Tugu dan di jalan menuju bandara.</p><p><b>Tur</b> · Kamera mengunjungi setiap lokasi. Ketuk jam untuk mengganti cahaya.</p><p>Pilih Bus 01 untuk naik dari halte dan memilih tempat turun. Ada delapan kursi penumpang. Tekan nomor kursi untuk pindah ke kursi kosong. Tekan putar di Welum FM untuk mendengarkan musik dan Dimas. Tombol ••• membuka daftar lagu dan debug penyiar. Ketuk hitung mundur untuk jadwal kereta dan pesawat. Berita memuat kabar kota dan kedatangan terbaru.</p><p>Ketuk jumlah penduduk lalu Tokoh Welum untuk menyapa lima tokoh kota.'+(online?'':' Ketuk jumlah penduduk untuk memilih warga, lalu Avatar untuk mengedit tampilannya. Data warga, berita dan perjalanan adalah simulasi lokal yang direset saat halaman dimuat ulang.')+'</p>')
+ function refreshPop(){$('people').innerHTML=icon('people')+pop;if($('citizenCount')){$('citizenCount').textContent=pop;if(!online)$('passiveCount').textContent=pop-folks.length}}
  refreshPop()
  function meet(p){
   if(player.riding)return
@@ -435,6 +466,7 @@ async function main(){
   }
  }
  $('people').onclick=()=>{
+ if(online){residentBook();return}
  panel('<small>SIMULASI LOKAL</small><h2>Buku warga</h2><p><span id="citizenCount">'+pop+'</span> penduduk · '+folks.length+' avatar aktif<br><span id="passiveCount">'+(pop-folks.length)+'</span> warga pasif tanpa avatar</p><button id="figures">★ &nbsp; Tokoh Welum &nbsp; ›</button><input id="filter" placeholder="Cari avatar warga…" aria-label="Cari avatar warga"><div id="names"></div>')
  $('figures').onclick=directory
  const list=()=>{
@@ -448,9 +480,23 @@ async function main(){
  if(!$('names').children.length)$('names').textContent='Avatar tidak ditemukan.'
  };$('filter').oninput=list;list()
  }
+ // Online: who is walking in the city now. Nobody can be taken over.
+ function residentBook(){
+  panel('<small>WELAKARTA</small><h2>Buku warga</h2><p><span id="citizenCount">'+pop+'</span> penduduk</p><button id="figures">★ &nbsp; Tokoh Welum &nbsp; ›</button><div id="names"></div>')
+  $('figures').onclick=directory
+  for(const p of folks.filter(p=>p.ktw)){
+   const b=document.createElement('button'),card=document.createElement('span')
+   b.disabled=true;card.textContent=p.ktw;b.append(p.name,card)
+   $('names').append(b)
+  }
+ }
  window.onkeydown=e=>{
  if(homes.map.active){
   if(e.key==='Escape'&&!popup.open)homes.map.stop()
+  return
+ }
+ if(online&&!arrived()&&e.key==='Enter'&&!popup.open&&!$('studio').open){
+  if(e.target===document.body&&!e.repeat)allowed('chat')
   return
  }
  if(popup.open||$('studio').open||chat.key(e))return
@@ -557,6 +603,24 @@ async function main(){
  if(!ticks++)$('wait').remove()
  requestAnimationFrame(frame)
  }
+ if(online&&!state.city)notify('Data kota belum bisa dimuat. Kamu tetap bisa melihat-lihat.')
  requestAnimationFrame(frame)
 }
-(location.hash==='#kerja'&&readSession()?.work?shift():location.hash==='#kafe'&&readSession()?.cafe?cafe():location.hash==='#hunian'?interior():main()).catch(e=>{const status=$('wait')||$('roomTitle');if(status)status.textContent='Kota belum bisa dibuka. Aktifkan WebGL 2 di browser. '+e.message;console.error(e)})
+// Who the page belongs to is the server's answer. What the last scene left in this tab counts only for the same
+// resident, and its look only while the saved look is still the one it started from.
+function identity(){
+ const {name}=state.me,left=readSession(),same=left?.visitor?.name===name
+ if(!same&&location.hash!=='#hunian'){history.replaceState(null,'');return}
+ const saved=myLook(),look=!same?saved:left.savedLook===JSON.stringify(saved)?left.visitor.look:carry(saved,left.visitor.look)
+ history.replaceState({welum:{...same&&left,savedLook:JSON.stringify(saved),visitor:{id:0,name,look}}},'')
+}
+async function live(){
+ await start()
+ if(!arrived())return main()
+ identity()
+ const room=scene()
+ if(room!==main)onChange(()=>{if(!arrived())changeScene(false)})
+ return room()
+}
+const scene=()=>location.hash==='#kerja'&&readSession()?.work?shift:location.hash==='#kafe'&&readSession()?.cafe?cafe:location.hash==='#hunian'?interior:main
+;(online?live():scene()()).catch(e=>{const status=$('wait')||$('roomTitle');if(status)status.textContent='Kota belum bisa dibuka. Aktifkan WebGL 2 di browser. '+e.message;console.error(e)})
