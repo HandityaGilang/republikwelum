@@ -61,12 +61,19 @@ async function receive(request,env,{now}){
  return json({accepted:counted.filter(i=>results[i].meta.changes>0).length})
 }
 
-async function file(request,env,{params}){
- const row=await env.DB.prepare('SELECT mime,bytes FROM creative_files WHERE id=?1').bind(params.id).first()
+// Both file routes answer through this; the caller decides who may see the row.
+export function serveFile(row,cacheControl){
  if(!row)fail(404,'not_found')
  return new Response(new Uint8Array(row.bytes),{headers:{
-  'Content-Type':row.mime,'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'
+  'Content-Type':row.mime,'Cache-Control':cacheControl,'X-Content-Type-Options':'nosniff'
  }})
+}
+
+// Public only once a creative that uses the file is approved; approval is never withdrawn.
+async function file(request,env,{params}){
+ const row=await env.DB.prepare(`SELECT mime,bytes FROM creative_files f WHERE id=?1
+  AND EXISTS (SELECT 1 FROM creatives WHERE file_id=f.id AND approved_at IS NOT NULL)`).bind(params.id).first()
+ return serveFile(row,'public, max-age=31536000, immutable')
 }
 
 export const routes=[

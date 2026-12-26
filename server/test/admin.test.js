@@ -88,7 +88,7 @@ describe('who is an admin',()=>{
   expect((await call('/api/admin/slots')).status).toBe(200)
  })
  it('guards every admin route',async()=>{
-  const routes=[['GET','/api/admin/advertisers'],['POST','/api/admin/advertisers'],['GET','/api/admin/campaigns'],['POST','/api/admin/campaigns'],['PATCH','/api/admin/campaigns/1'],['GET','/api/admin/creatives'],['POST','/api/admin/creatives'],['POST','/api/admin/creatives/1/approve'],['GET','/api/admin/placements'],['POST','/api/admin/placements'],['DELETE','/api/admin/placements/1'],['GET','/api/admin/slots']]
+  const routes=[['GET','/api/admin/advertisers'],['POST','/api/admin/advertisers'],['GET','/api/admin/campaigns'],['POST','/api/admin/campaigns'],['PATCH','/api/admin/campaigns/1'],['GET','/api/admin/creatives'],['POST','/api/admin/creatives'],['POST','/api/admin/creatives/1/approve'],['GET','/api/admin/placements'],['POST','/api/admin/placements'],['DELETE','/api/admin/placements/1'],['GET','/api/admin/slots'],['GET','/api/admin/files/1']]
   for(const [method,path] of routes)expect((await send(method,path,undefined,PRODUCTION)).status).toBe(403)
  })
 })
@@ -123,7 +123,7 @@ describe('creatives',()=>{
   expect((await creative(id,{},{type:'image/webp',size:400*1024})).status).toBe(201)
   expect((await creative(id,{kind:'radio'},{type:'audio/mpeg',size:900*1024})).status).toBe(201)
   const made=await creative(id)
-  const served=await call(made.file)
+  const served=await call(made.file.replace('/ads/file/','/api/admin/files/'))
   expect(served.headers.get('Content-Type')).toBe('image/png')
   expect((await served.arrayBuffer()).byteLength).toBe(10)
  })
@@ -155,6 +155,16 @@ describe('creatives',()=>{
   ]
   expect(refused.map(r=>r.status)).toEqual(refused.map(()=>422))
   expect((await one('SELECT COUNT(*) AS n FROM creative_files')).n).toBe(0)
+ })
+ it('serves an unapproved file to an admin only, and to everyone once approved',async()=>{
+  const {id}=await campaign()
+  const made=await creative(id)
+  const adminPath=made.file.replace('/ads/file/','/api/admin/files/')
+  expect((await call(made.file)).status).toBe(404)
+  expect((await call(adminPath)).status).toBe(200)
+  expect((await call(adminPath,{},PRODUCTION)).status).toBe(403)
+  await post('/api/admin/creatives/'+made.id+'/approve')
+  expect((await call(made.file)).status).toBe(200)
  })
  it('records who approved, once',async()=>{
   const {id}=await campaign()

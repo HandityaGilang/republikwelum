@@ -3,6 +3,7 @@
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {fail,json,readJson} from './http.js'
 import {SLOTS,slotById} from '../../shared/slots.js'
+import {serveFile} from './ads.js'
 
 const STATUSES=['draft','active','paused','ended']
 const IMAGE={types:['image/jpeg','image/png','image/webp'],maxBytes:400*1024}
@@ -112,6 +113,9 @@ async function approve(request,env,{params,now,admin}){
  return json({ok:true})
 }
 
+// The preview before approval: any uploaded file, never cached.
+const file=async(request,env,{params})=>serveFile(await env.DB.prepare('SELECT mime,bytes FROM creative_files WHERE id=?1').bind(params.id).first(),'private, no-store')
+
 const placements=async(request,env)=>json({placements:await list(env,`SELECT id,campaign_id AS campaignId,
  creative_id AS creativeId,slot,starts_at AS startsAt,ends_at AS endsAt FROM placements ORDER BY id`)})
 
@@ -154,6 +158,7 @@ export const routes=[
  ['GET','creatives',creatives],
  ['POST','creatives',addCreative],
  ['POST','creatives/:id/approve',approve],
+ ['GET','files/:id',file],
  ['GET','placements',placements],
  ['POST','placements',addPlacement],
  ['DELETE','placements/:id',removePlacement],
