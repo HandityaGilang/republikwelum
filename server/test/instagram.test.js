@@ -217,7 +217,7 @@ describe('polling',()=>{
   vi.spyOn(console,'error').mockImplementation(()=>{})
   override=()=>{throw Error('down')}
   await expect(poll(NOW)).resolves.toBeUndefined()
-  override=()=>Response.json({data:'bukan daftar'})
+  override=()=>Response.json({data:{}})
   await expect(poll(NOW)).resolves.toBeUndefined()
  })
 })
