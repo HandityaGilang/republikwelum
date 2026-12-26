@@ -277,9 +277,12 @@ Counting follows the IAB and MRC in-game guideline of August 2022 [in-game-adver
 - The game samples each visible placement every 200 ms. A billboard or sign counts as **viewable**
   once at least 50% of its pixels have been on screen, unobstructed, covering at least 1.5% of the
   screen, seen at no more than 55 degrees from straight on, for one continuous second.
-- A placement that was rendered in the session but never met that is **non-viewable**. A placement
-  the game could not measure (the tab was hidden, or measurement failed) is **undetermined**.
-- One viewable impression is counted per placement per session. Counting stops while the page is
+- An **impression** is counted, on the device, the first time any part of the placement is on screen
+  and turned towards the camera. A sign the player never comes near counts nothing.
+- An impression that never became viewable is **non-viewable**. An impression the game could not
+  measure is **undetermined**.
+- One impression and one viewable impression are counted per placement per session. Both are sent on
+  the regular schedule, not at page close, so a phone that drops the closing event does not skew the rate. Counting stops while the page is
   hidden or after five minutes with no touch or key.
 - A radio spot counts as **played** when it starts audibly (not muted, volume above zero) and
   **completed** when it reaches its end; a muted play is recorded as muted.
@@ -291,7 +294,7 @@ the rule is tested without a browser.
 ### 8.4 The report
 
 One page per campaign at an unguessable address, with a CSV download. Per placement and WIB day:
-viewable, non-viewable and undetermined impressions, measured rate, viewable rate, unique sessions,
+impressions, split into viewable, non-viewable and undetermined, measured rate, viewable rate, unique sessions,
 clicks, and for radio played, completed and muted. The page states the definitions above, the time
 zone, the idle rule and the date range. It never uses the words "MRC accredited". Figures come
 straight from the database; there is no way to edit them.
