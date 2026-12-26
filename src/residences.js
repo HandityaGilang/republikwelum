@@ -72,7 +72,11 @@ export function residences({panel,visit,enter,moved,camera,focus,finish}){
  const map=housingMap(camera,focus,finish,choose,()=>owned)
  function start(){
   if(online){
-   refreshTaken().then(()=>map.start(),()=>panel('<h2>Hunian</h2><p>Data hunian belum bisa dimuat. Coba lagi sebentar lagi.</p>'))
+   // The answer may come late: never open over the avatar editor, a bus ride or an ended session.
+   const late=()=>!arrived()||$('studio').open||document.body.classList.contains('riding')
+   refreshTaken().then(()=>{if(!late())map.start()},()=>{
+    if(!late())panel('<h2>Hunian</h2><p>Data hunian belum bisa dimuat. Coba lagi sebentar lagi.</p>')
+   })
    return
   }
   try{occupied(owned);map.start()}catch{
