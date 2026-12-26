@@ -8,13 +8,6 @@ const STATUSES=['draft','active','paused','ended']
 const IMAGE={types:['image/jpeg','image/png','image/webp'],maxBytes:400*1024}
 const FILES={billboard:IMAGE,venue:IMAGE,radio:{types:['audio/mpeg'],maxBytes:900*1024}}
 
-// One key set per team, so jose caches the keys between requests.
-const keySets=new Map()
-function keysOf(team){
- if(!keySets.has(team))keySets.set(team,createRemoteJWKSet(new URL(`https://${team}/cdn-cgi/access/certs`)))
- return keySets.get(team)
-}
-
 // Local development only: ENVIRONMENT=development in server/.dev.vars stands in for Access.
 // The deployed value, and no value at all, ask for a token.
 export async function requireAdmin(request,env){
@@ -24,7 +17,9 @@ export async function requireAdmin(request,env){
  // jose skips a check whose option is undefined, so unset settings must refuse here.
  if(!token||!team||!audience)return null
  try{
-  const {payload}=await jwtVerify(token,keysOf(team),{issuer:`https://${team}`,audience,algorithms:['RS256'],requiredClaims:['exp']})
+  // Built per request, as in Cloudflare's sample: a pending key fetch cannot be shared between requests.
+  const keys=createRemoteJWKSet(new URL(`https://${team}/cdn-cgi/access/certs`))
+  const {payload}=await jwtVerify(token,keys,{issuer:`https://${team}`,audience,algorithms:['RS256'],requiredClaims:['exp']})
   return typeof payload.email==='string'&&payload.email?{email:payload.email}:null
  }catch(error){
   console.warn('Access token refused:',error.code??error.message)
