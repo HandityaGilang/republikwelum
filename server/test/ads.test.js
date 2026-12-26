@@ -51,6 +51,17 @@ describe('active placements',()=>{
   const missing=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/ads/file/99'),env,createExecutionContext())
   expect(missing.status).toBe(404)
  })
+ it('answers one byte range with exactly those bytes, and 416 past the end',async()=>{
+  const get=async range=>{
+   const response=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/ads/file/1',{headers:{Range:range}}),env,createExecutionContext())
+   return {status:response.status,range:response.headers.get('Content-Range'),bytes:[...new Uint8Array(await response.arrayBuffer())]}
+  }
+  expect(await get('bytes=0-1')).toEqual({status:206,range:'bytes 0-1/4',bytes:[0x89,0x50]})
+  expect(await get('bytes=2-')).toEqual({status:206,range:'bytes 2-3/4',bytes:[0x4e,0x47]})
+  expect(await get('bytes=-2')).toEqual({status:206,range:'bytes 2-3/4',bytes:[0x4e,0x47]})
+  expect(await get('bytes=4-')).toMatchObject({status:416,range:'bytes */4'})
+  expect(await get('bytes=0-0,2-2')).toEqual({status:200,range:null,bytes:[0x89,0x50,0x4e,0x47]})
+ })
 })
 
 describe('event intake',()=>{

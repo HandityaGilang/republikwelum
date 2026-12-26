@@ -61,19 +61,33 @@ async function receive(request,env,{now}){
  return json({accepted:counted.filter(i=>results[i].meta.changes>0).length})
 }
 
-// Both file routes answer through this; the caller decides who may see the row.
-export function serveFile(row,cacheControl){
+// One byte range (RFC 9110 s14). null: send the whole file. An empty object: nothing satisfies it.
+function byteRange(header,size){
+ const [,first,last]=/^bytes=(\d*)-(\d*)$/i.exec(header??'')??[]
+ if(!first&&!last)return null
+ if(!first)return Number(last)?{start:Math.max(size-Number(last),0),end:size-1}:{}
+ if(last&&Number(last)<Number(first))return null
+ if(Number(first)>=size)return {}
+ return {start:Number(first),end:last?Math.min(Number(last),size-1):size-1}
+}
+
+// Both file routes answer through this; the caller decides who may see the row. iOS Safari plays
+// audio only from a server that answers byte ranges.
+export function serveFile(row,request,cacheControl){
  if(!row)fail(404,'not_found')
- return new Response(new Uint8Array(row.bytes),{headers:{
-  'Content-Type':row.mime,'Cache-Control':cacheControl,'X-Content-Type-Options':'nosniff'
- }})
+ const bytes=new Uint8Array(row.bytes),range=byteRange(request.headers.get('Range'),bytes.length)
+ const headers={'Content-Type':row.mime,'Cache-Control':cacheControl,'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'}
+ if(!range)return new Response(bytes,{headers})
+ if(range.start===undefined)return new Response(null,{status:416,headers:{'Accept-Ranges':'bytes','Content-Range':'bytes */'+bytes.length}})
+ headers['Content-Range']=`bytes ${range.start}-${range.end}/${bytes.length}`
+ return new Response(bytes.slice(range.start,range.end+1),{status:206,headers})
 }
 
 // Public only once a creative that uses the file is approved; approval is never withdrawn.
 async function file(request,env,{params}){
  const row=await env.DB.prepare(`SELECT mime,bytes FROM creative_files f WHERE id=?1
   AND EXISTS (SELECT 1 FROM creatives WHERE file_id=f.id AND approved_at IS NOT NULL)`).bind(params.id).first()
- return serveFile(row,'public, max-age=31536000, immutable')
+ return serveFile(row,request,'public, max-age=31536000, immutable')
 }
 
 export const routes=[

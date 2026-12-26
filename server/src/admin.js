@@ -114,7 +114,7 @@ async function approve(request,env,{params,now,admin}){
 }
 
 // The preview before approval: any uploaded file, never cached.
-const file=async(request,env,{params})=>serveFile(await env.DB.prepare('SELECT mime,bytes FROM creative_files WHERE id=?1').bind(params.id).first(),'private, no-store')
+const file=async(request,env,{params})=>serveFile(await env.DB.prepare('SELECT mime,bytes FROM creative_files WHERE id=?1').bind(params.id).first(),request,'private, no-store')
 
 const placements=async(request,env)=>json({placements:await list(env,`SELECT id,campaign_id AS campaignId,
  creative_id AS creativeId,slot,starts_at AS startsAt,ends_at AS endsAt FROM placements ORDER BY id`)})
