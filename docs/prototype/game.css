@@ -49,7 +49,7 @@
 [data-proto-frame] .g .danger:hover { background: #86270f; }
 [data-proto-frame] .g .risk { min-height: 44px; border: 2px solid var(--danger); color: var(--danger); }
 [data-proto-frame] .g .soft { min-height: 44px; background: #f2e8cf; }
-[data-proto-frame] .g .x { position: absolute; top: 12px; right: 12px; width: 40px; min-height: 40px; padding: 0; background: #f2e6c9; }
+[data-proto-frame] .g .x { position: absolute; top: 12px; right: 12px; width: 44px; min-height: 44px; padding: 0; background: #f2e6c9; }
 [data-proto-frame] .g .ib { width: 44px; min-height: 44px; padding: 0; background: #f2e8cf; }
 [data-proto-frame] .g .ib.risk { background: transparent; }
 [data-proto-frame] .g .x svg { width: 16px; height: 16px; stroke-width: 3; }
@@ -103,9 +103,9 @@
 [inert] { pointer-events: none; }
 
 /* ---------- New: the resident slot under the arrival pill (visitor, queued, resident) ---------- */
-[data-proto-frame] .g .slot { position: absolute; right: 12px; top: 116px; min-height: 40px; padding: 0 14px; font-size: 15px; }
+[data-proto-frame] .g .slot { position: absolute; right: 12px; top: 116px; min-height: 44px; padding: 0 14px; font-size: 15px; }
 [data-proto-frame] .g .slot.card:not(.me) { background: var(--gold); }
-[data-proto-frame] .g .slot.me { padding: 0 12px 0 3px; max-width: 190px; }
+[data-proto-frame] .g .slot.me { padding: 0 12px 0 4px; max-width: 190px; }
 .slot.me span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot.me img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: 50% 40%; flex: none; }
 .slot.tkt .num { width: 60px; }
