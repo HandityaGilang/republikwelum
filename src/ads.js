@@ -38,14 +38,15 @@ export function createCounter(post){
    last=t
   },
   hide(now){hidden=now;breakSecond()},
-  // One look at placement p. check() says whether the face qualifies now; it runs only for a face on screen.
-  sample(t,p,on,check){
+  // One look at placement p. check() is the whole measurement, judge()'s answer: whatever throws in it is caught here.
+  sample(t,p,check){
    if(!counting(t))return
    if(!trackers.has(p))trackers.set(p,createTracker())
    let ok=false
-   if(on)try{
-    ok=check()
-    add(t,p,'rendered')
+   try{
+    const now=check()
+    ok=now.ok
+    if(now.seen)add(t,p,'rendered')
    }catch{
     if(!has(p,'rendered'))add(t,p,'unmeasured')
    }
@@ -63,6 +64,27 @@ export function createCounter(post){
   }
  }
 }
+
+// Points of a face, from -1 to 1: its corners in drawing order, and 5 x 3 evenly spread over it.
+const CORNERS=[[-1,1],[1,1],[1,-1],[-1,-1]],GRID=[-.8,-.4,0,.4,.8].flatMap(x=>[-2/3,0,2/3].map(y=>[x,y]))
+
+// The verdict on a placement's faces. seen: some part of one shows. ok: one fits the rest of the rule and at least half
+// of its grid is clear. The corners would not do for that: some touch a wall and are hidden from every side.
+// clear(face) counts the clear points and is the costly part: once seen is known, it runs only for a face that fits.
+export function judge(faces,fits,clear,seen){
+ let ok=false
+ for(const face of faces){
+  const fit=fits(face)
+  if(seen&&!fit)continue
+  const points=clear(face)
+  if(points)seen=true
+  if(fit&&points*2>=GRID.length){ok=true;break}
+ }
+ return {seen,ok}
+}
+
+// A placement keeps its id when its creative is replaced, so every field decides.
+export const sameAd=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 
 export function safeLink(url){
  try{return new URL(url).protocol==='https:'?url:null}catch{return null}
@@ -146,8 +168,9 @@ function unpaint(planes){
  }
 }
 
-// Points of a face, from -1 to 1: its corners in drawing order, and 5 x 3 evenly spread over it.
-const CORNERS=[[-1,1],[1,1],[1,-1],[-1,-1]],GRID=[-.8,-.4,0,.4,.8].flatMap(x=>[-2/3,0,2/3].map(y=>[x,y]))
+// Interface drawn over the city that lets the pointer through, so elementFromPoint does not see it. Only what is painted:
+// their full-window holders would cover everything. The radio presenter's portrait, drawn into the canvas, lies in #djGreeting.
+const OVERLAYS='#brand,#note,#tip,#djGreeting,#adSpot,.nameBadge,.speech,#walkerNames .on,#housingMap .card'
 
 // ---------- What stands in front ----------
 // The city's solid shapes, still and moving, as bounding balls; only those near the line of sight get a real ray.
@@ -201,7 +224,7 @@ export function showAds(camera,canvas){
   sponsor.spot=ads.find(({slot})=>slot==='radio-break')??null
   for(const [slot,faces] of places){
    const ad=ads.find(ad=>ad.slot===slot),old=live.get(slot)
-   if(old?.ad.id===ad?.id)continue
+   if(sameAd(old?.ad,ad))continue
    if(old){live.delete(slot);unpaint(old.painted)}
    if(!ad)continue
    const entry={ad,painted:[],planes:null},image=new Image()
@@ -235,27 +258,22 @@ export function showAds(camera,canvas){
    const corners=spots(CORNERS)
    normal.setFromMatrixColumn(plane.matrixWorld,2).normalize()
    const angleDeg=Math.acos(Math.min(1,Math.max(-1,-normal.dot(dir))))*180/Math.PI
-   if(onScreen({corners,viewport,angleDeg}))found.push({corners,viewport,angleDeg,clear:depth<(world.fog.near+world.fog.far)/2,grid:()=>spots(GRID)})
+   if(onScreen({corners,viewport,angleDeg}))found.push({corners,viewport,angleDeg,near:depth<(world.fog.near+world.fog.far)/2,grid:()=>spots(GRID)})
   }
   return found
  }
- // Covered: fewer than half of the grid's points are inside the window, clear of the interface and not behind the
- // city. The exact corners would not do: some touch a neighbouring wall and are hidden from every side.
- function covered({grid,corners,viewport:{w,h}}){
-  const points=grid(),open=points.filter(({x,y})=>x>=0&&x<w&&y>=0&&y<h&&document.elementFromPoint(x,y)===canvas).map(({point})=>point)
-  if(open.length*2<points.length)return true
-  return (open.length-hides(open,corners[0].point.distanceTo(corners[2].point)))*2<points.length
+ // How many of the grid's points are inside the window, clear of the interface and not behind the city.
+ function clear({grid,corners,viewport:{w,h}}){
+  const overlays=[...document.querySelectorAll(OVERLAYS)].map(el=>el.getBoundingClientRect())
+  const open=grid().filter(({x,y})=>x>=0&&x<w&&y>=0&&y<h&&document.elementFromPoint(x,y)===canvas&&!overlays.some(o=>x>=o.left&&x<o.right&&y>=o.top&&y<o.bottom)).map(({point})=>point)
+  return open.length&&open.length-hides(open,corners[0].point.distanceTo(corners[2].point))
  }
- // The rays are the costly part, so they run only for a face that passes everything else.
- const qualifies=face=>face.clear&&inView({...face,occluded:false})&&!covered(face)
+ const fits=face=>face.near&&inView({...face,occluded:false})
  function look(){
   const t=clock()
   if(!counter.counting(t))return
-  for(const {ad,planes} of live.values()){
-   if(!planes||counter.has(ad.id,'viewable'))continue
-   const faces=facing(planes)
-   counter.sample(t,ad.id,faces.length>0,()=>faces.some(qualifies))
-  }
+  for(const {ad,planes} of live.values())
+   if(planes&&!counter.has(ad.id,'viewable'))counter.sample(t,ad.id,()=>judge(facing(planes),fits,clear,counter.has(ad.id,'rendered')))
  }
  setInterval(look,SAMPLE_MS)
  setInterval(counter.flush,POST_MS)
@@ -308,7 +326,9 @@ export function showAds(camera,canvas){
    link:contact(),action:'Hubungi tim iklan',icon:'M3 5H21V19H3ZM3 6L12 13L21 6'})
  }
  $('adClose').onclick=close
- $('adLink').onclick=()=>{if(clicked!==null)counter.add(clock(),clicked,'click')}
+ const click=()=>{if(clicked!==null)counter.add(clock(),clicked,'click')}
+ $('adLink').onclick=click
+ $('adLink').onauxclick=e=>{if(e.button===1)click()} // The middle button opens the link too, without a click event.
  // Enter and Space press the card's own controls; elsewhere Enter opens the chat.
  card.onkeydown=e=>{
   if(e.key==='Escape')close()
