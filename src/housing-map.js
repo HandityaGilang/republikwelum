@@ -1,13 +1,10 @@
 import {T} from './engine.js'
 import {plots,buildings} from './housing.js'
+import {addresses,districtOf} from '../shared/addresses.js'
+export {addresses}
 
 export const sites=[...plots,...buildings]
 export const occupancyKey='welum.occupied.v1'
-export function addresses(site){
- if(!site.kind)return [site.name]
- const floors=site.kind==='Kos'?2:5
- return Array.from({length:floors*10},(_,i)=>site.name+' · '+(101+100*Math.floor(i/10)+i%10))
-}
 export function vacancies(site,taken){
  return addresses(site).filter(name=>!taken.has(name))
 }
@@ -21,11 +18,11 @@ export function occupied(home){
  return taken
 }
 const zones=[
- ['Kavling Wetan',plots.slice(0,8),68.5,52,33,25],
- ['Griya Kulon',plots.slice(8),-61.5,42,33,19],
- ['Griya Wetan',buildings.slice(0,2),75.3,14.5,27,26],
- ['Taman Kali',buildings.slice(2),29.8,32.6,29,33]
-]
+ ['Kavling Wetan',68.5,52,33,25],
+ ['Griya Kulon',-61.5,42,33,19],
+ ['Griya Wetan',75.3,14.5,27,26],
+ ['Taman Kali',29.8,32.6,29,33]
+].map(([name,...view])=>[name,sites.filter(site=>districtOf(addresses(site)[0])===name),...view])
 export function housingMap(camera,focus,finish,select,getHome){
  const el=document.createElement('section')
  el.id='housingMap';el.hidden=true
