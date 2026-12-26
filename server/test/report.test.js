@@ -87,6 +87,19 @@ describe('report',()=>{
   expect(body).not.toContain('sesi-rahasia')
   expect(JSON.parse(body).totals).toEqual(TOTALS)
  })
+ it('counts one impression for a placement and session, in either order of unmeasured and rendered',async()=>{
+  const counts=async(...posts)=>{
+   await run('DELETE FROM ad_events')
+   for(const kinds of posts)await post(FIRST,session(1),kinds.map(k=>({p:1,k})))
+   const {impressions,undetermined}=(await reportData(env.DB,TOKEN,SECOND)).totals
+   return {impressions,undetermined}
+  }
+  for(const posts of [
+   [['unmeasured','rendered']],[['rendered','unmeasured']],[['unmeasured'],['rendered']],[['rendered'],['unmeasured']],
+   [['unmeasured','viewable']],[['viewable','unmeasured']],[['unmeasured'],['viewable']],[['viewable'],['unmeasured']]
+  ])expect(await counts(...posts),JSON.stringify(posts)).toEqual({impressions:1,undetermined:0})
+  expect(await counts(['unmeasured'])).toEqual({impressions:1,undetermined:1})
+ })
  it('is 404 for an unknown token',async()=>{
   expect(await reportData(env.DB,'c'.repeat(64),SECOND)).toBe(null)
   expect((await get('/api/report/'+'c'.repeat(64))).status).toBe(404)

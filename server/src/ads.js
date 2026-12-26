@@ -46,11 +46,16 @@ async function receive(request,env,{now}){
  const viewable=env.DB.prepare(`INSERT INTO ad_events (at,placement_id,session,kind)
   SELECT at,placement_id,session,'viewable' FROM ad_events WHERE placement_id=?1 AND session=?2 AND kind='rendered'
   ON CONFLICT DO NOTHING`)
+ // One impression per placement and session: rendered replaces unmeasured, whichever came first.
+ const unmeasured=env.DB.prepare(`INSERT INTO ad_events (at,placement_id,session,kind) SELECT ?1,?2,?3,'unmeasured'
+  WHERE NOT EXISTS (SELECT 1 FROM ad_events WHERE placement_id=?2 AND session=?3 AND kind='rendered') ON CONFLICT DO NOTHING`)
+ const supersede=env.DB.prepare("DELETE FROM ad_events WHERE placement_id=?1 AND session=?2 AND kind='unmeasured'")
  const statements=[],counted=[]
  for(const {p,k} of events){
   if(k==='viewable')statements.push(insert.bind(now,p,session,'rendered'))
   counted.push(statements.length)
-  statements.push(k==='viewable'?viewable.bind(p,session):insert.bind(now,p,session,k))
+  statements.push(k==='viewable'?viewable.bind(p,session):k==='unmeasured'?unmeasured.bind(now,p,session):insert.bind(now,p,session,k))
+  if(k==='rendered'||k==='viewable')statements.push(supersede.bind(p,session))
  }
  const results=statements.length?await env.DB.batch(statements):[]
  return json({accepted:counted.filter(i=>results[i].meta.changes>0).length})
