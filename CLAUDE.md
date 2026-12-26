@@ -25,8 +25,9 @@ Every script resolves paths from the repo root. Running one from inside `scripts
   without the owner's word.
 - **Build, then run the three checks above, after any change to `src/`.** A change to what the
   player sees also needs a fresh capture from the running game (`scripts/preview/`), looked at.
-- **Models are Three.js geometry in code.** Keep the approved low-poly chibi style and do not
-  replace existing models with imported files. Imported glTF is for new brand assets only.
+- **Models are Three.js geometry in code.** Do not replace existing models with imported files;
+  imported glTF is for new brand assets only. Avatars follow `docs/avatar-style.md` (the owner
+  allowed their redesign); the city's low-poly look is otherwise kept.
 - **The five named characters in `tokoh.js` are exclusive.** Their designs never enter the starter
   catalogue, shops, saved player looks or the list of controllable avatars.
 - **The order of variants in `wardrobe.js` is a saved-data format.** Append; never reorder or
