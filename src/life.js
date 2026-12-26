@@ -2,7 +2,8 @@ import {open,world,group,box,ball,tube,beam,teal,dark,red,cream,gold,brown,PI,ta
 import {phase} from './roads.js'
 const ink=0x2a272a
 export const folks=[]
-import {loadLook} from './wardrobe.js'
+import {loadLook,preset} from './wardrobe.js'
+import {online} from './api.js'
 import {makeAvatar} from './avatar.js'
 export function citizen(name,id,x,z){
  const g=group(world,x,.103,z)
@@ -20,7 +21,7 @@ export function citizen(name,id,x,z){
  }
  this.model.animate(dt,dt>0?distance/dt:0)
  }}
- p.apply(loadLook(id))
+ p.apply(online?preset(id):loadLook(id))
  tube(g,-2,0,.011,0,.388,.01)
  folks.push(p);return p
 }
@@ -95,6 +96,27 @@ export function residents(){
  const p=citizen(n,i,a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f)
  Object.assign(p,{path,j:(j+1)%path.length,pause:i===0?3:0,speed:.68+rnd()*.73})
  })
+}
+// Online only. Without a person, the avatar is the sample it started as.
+export function become(p,{name,ktw,look}={name:names[p.id],look:preset(p.id)}){
+ p.name=name;p.ktw=ktw
+ if(Object.keys(look).some(k=>look[k]!==p.look[k]))p.apply(look)
+}
+// Gives the walkers the names and looks of real residents, as far as the roster reaches. The player's own
+// slot is never cast, and nobody changes while seen(p): those wait for the next roster.
+export function cast(roster,seen){
+ const left=new Map(roster.map(r=>[r.ktw,r])),free=[]
+ for(const p of folks.slice(1)){
+  const r=left.get(p.ktw)
+  if(!r)free.push(p)
+  else{left.delete(r.ktw);if(!seen(p))become(p,r)}
+ }
+ for(const p of free){
+  if(seen(p))continue
+  const [r]=left.values()
+  if(r)left.delete(r.ktw)
+  if(r||p.ktw)become(p,r)
+ }
 }
 export function wander(p,dt,time){
  if(p.parked){p.move(dt,0,0);return}
