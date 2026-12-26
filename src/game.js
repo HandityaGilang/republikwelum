@@ -381,20 +381,27 @@ async function main(){
   const point=new T.Vector3()
   const seen=p=>{const {x,y}=point.copy(p.g.position).project(camera);return Math.abs(x)<1.05&&Math.abs(y)<1.05}
   const walkers=()=>state.roster.filter(r=>r.ktw!==state.me?.ktw)
-  let resident=false
-  const identify=()=>{
-   if(arrived()===resident)return
-   resident=arrived()
-   if(resident){become(player,{name:state.me.name,ktw:state.me.ktw,look:myLook()});return}
-   // The session ended: back to watching, whatever was open.
+  let resident=null,saved // Whose avatar this is, and the saved look it is based on.
+  // The session ended or changed hands: back to watching, whatever was open.
+  const release=()=>{
    if(player.riding)leaveBus()
    beforeMap=null;homes.map.stop()
    $('studio').close();popup.close();document.querySelector('[data-door=home]')?.remove()
-   setMode('view');become(player)
+   setMode('view')
+  }
+  const identify=()=>{
+   const ktw=arrived()?state.me.ktw:null,same=ktw===resident
+   if(resident&&!same)release()
+   if(!ktw){if(!same)become(player);resident=null;return}
+   const look=myLook(),now=JSON.stringify(look)
+   if(same&&now===saved)return // Colours tried on in a shop stay until the saved look really changes.
+   become(player,{name:state.me.name,ktw,look:same?tryLook(carry(look,player.look),player.id):look})
+   resident=ktw;saved=now
   }
   identify();cast(walkers(),()=>false)
   onChange(what=>{
    if(what==='me')identify()
+   if(what==='look'&&arrived())saved=JSON.stringify(myLook())
    if(what==='city'){pop=state.city.population;refreshPop()}
    if(what==='roster')cast(walkers(),seen)
   })
@@ -620,8 +627,15 @@ async function live(){
  await start()
  if(!arrived())return main()
  identity()
- const room=scene()
- if(room!==main)onChange(()=>{if(!arrived())changeScene(false)})
+ const room=scene(),{ktw}=state.me
+ let saved=JSON.stringify(myLook())
+ if(room!==main)onChange(what=>{
+  if(state.me?.ktw!==ktw){changeScene(false);return}
+  const now=JSON.stringify(myLook())
+  // Saved on another device: the wardrobe at home must not start from the old look.
+  if(what==='me'&&now!==saved&&room===interior)changeScene(true,readSession())
+  saved=now
+ })
  return room()
 }
 const scene=()=>location.hash==='#kerja'&&readSession()?.work?shift:location.hash==='#kafe'&&readSession()?.cafe?cafe:location.hash==='#hunian'?interior:main
