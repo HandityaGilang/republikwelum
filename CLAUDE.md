@@ -1,0 +1,40 @@
+# CLAUDE.md — Republik Welum
+
+Web city-simulation game: followers of the project's Instagram account become residents of
+Welakarta. Three.js 0.180 + esbuild, Node 24, no framework. Today a single-browser prototype; the
+live version is specified in `docs/superpowers/specs/`. Read `docs/architecture.md` before touching
+`src/`; `docs/KONTEKS-WELUM.md` (Bahasa Indonesia) is the other contributor's running context file.
+
+## Commands (always from the repo root)
+
+```bash
+npm install
+npm run build                         # writes Republik-Welum.html (gitignored)
+npm start                             # build + serve http://127.0.0.1:5186/
+node scripts/check/check.mjs          # city, traffic, camera, arrivals, bus seats
+node scripts/check/check-economy.mjs  # wallet and work-session rules
+node scripts/check/welum-pilot.mjs    # arrival-queue model
+node scripts/preview/<name>.cjs       # drives the built game in system Chrome, saves to docs/screenshots/
+```
+
+Every script resolves paths from the repo root. Running one from inside `scripts/` breaks it.
+
+## Rules that bite
+
+- **`main` is production. Never commit to it directly**: work on a branch; nothing is pushed
+  without the owner's word.
+- **Build, then run the three checks above, after any change to `src/`.** A change to what the
+  player sees also needs a fresh capture from the running game (`scripts/preview/`), looked at.
+- **Models are Three.js geometry in code.** Keep the approved low-poly chibi style and do not
+  replace existing models with imported files. Imported glTF is for new brand assets only.
+- **The five named characters in `tokoh.js` are exclusive.** Their designs never enter the starter
+  catalogue, shops, saved player looks or the list of controllable avatars.
+- **The order of variants in `wardrobe.js` is a saved-data format.** Append; never reorder or
+  remove, or saved looks change. Storage keys are versioned (`welum.*.v1`): change the shape, bump the key.
+- **Never put a real login link, token or Instagram credential in the repo**, in a test or in a doc.
+- **Local browser state is never trusted by the server**: balances, job results, housing and
+  seats computed in the browser are not imported into real accounts.
+- **Player-facing text is Bahasa Indonesia**; docs written for builders are English. The three
+  Indonesian docs in `docs/` belong to the other contributor: fix paths, do not reword.
+- **`docs/screenshots/` is generated output.** Delete nothing there; re-run the preview script instead.
+- **A source read from the internet gets a row in `docs/research/`** (contract in its README).
