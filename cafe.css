@@ -1,0 +1,41 @@
+body.cafe{height:100dvh;background:radial-gradient(ellipse at center,#fff5d8,#f6d4a6 74%,#eeb684)}
+.cafe canvas{filter:drop-shadow(0 18px 12px #5627033d)}
+.cafe .card{position:fixed;display:flex;align-items:center;gap:12px;z-index:3;border-radius:23px;padding:6px}
+.cafe .cafeTitle{left:20px;top:18px;padding-left:18px;gap:22px}
+.cafeTitle small,.cafeTitle strong{display:block}
+.cafeTitle strong{font-size:22px;line-height:1.06}
+.cafeTitle small{letter-spacing:1.3px;font-size:10px;color:#967049}
+.cafe .cafeTools{right:20px;top:18px;gap:0}
+.cafeTools button{min-height:33px;padding:0 12px;font-size:14px}
+.cafeTools button:not(#resetCafe){font-size:21px}
+.cafe #cafeActions{bottom:20px;right:20px;gap:4px}
+.cafe #cafeActions button,.cafe #exitCafe{border-radius:17px}
+.cafe #exitCafe,.cafe #sip,.cafe #scope[aria-pressed=true]{background:#155851;color:white}
+.cafe #order{background:#ffcc64}
+.cafe button[hidden],.cafe #nearChat[hidden]{display:none}
+.cafe #nearChat{display:block;bottom:20px;left:20px;padding:12px;width:min(330px,92vw)}
+.cafe #chatToggle{left:20px;bottom:20px;top:auto;padding:0 17px}
+.cafe #scope{font-size:14px;min-height:30px;background:#f6dfb1;padding:0 12px}
+.cafe #note{top:8%;z-index:5;white-space:normal}
+#cafeTip{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);color:#673f2e;font-size:14px;pointer-events:none;width:max-content}
+.cafeMarker{position:fixed;translate:-50% -100%;padding:0 13px;min-height:29px;border-radius:18px;border:2px solid #fff2cf;color:#fff5dd;background:#174640;box-shadow:0 3px 6px #48221542;font-size:14px;white-space:nowrap}
+.cafeSeated :is(.cafeMarker,#cafeTip){display:none}
+.cafeMarker:hover{background:#a54826}
+.cafe .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cafe .choices button{background:#f4e6c9;border-radius:13px;justify-content:start;padding:10px;font-size:15px}
+.cafe .choices button:hover{background:#ffcf6d}
+.cafe .choices button:disabled{opacity:.55;cursor:default}
+.choices i{width:16px;height:20px;border-radius:2px 2px 5px 5px;border:2px solid #614731;flex:none}
+.cafe #content p{line-height:1.4}
+@media(max-width:730px){
+ .cafe .cafeTitle,.cafe .cafeTools{top:9px;gap:0;padding:4px}
+ .cafe .cafeTitle{left:7px;padding-left:10px;gap:7px}
+ .cafe .cafeTools{right:7px}
+ .cafeTitle strong{font-size:16px}
+ .cafeTitle small{font-size:8px}
+ .cafe .card button{font-size:13px;padding:0 8px;min-height:34px}
+ .cafe #chatToggle,.cafe #nearChat{left:9px;bottom:73px}
+ .cafe #cafeActions{right:7px;bottom:10px}
+ .cafeMarker{font-size:11px;min-height:23px;padding:0 6px}
+ #cafeTip{display:none}
+}

@@ -1,0 +1,30 @@
+const {chromium}=require('playwright')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+ try{
+ const page=await browser.newPage({viewport:{width:1120,height:840}})
+ page.on('pageerror',e=>console.error(e.message))
+ await page.goto(require('url').pathToFileURL(require('path').resolve('Republik-Welum.html')).href)
+ await page.waitForSelector('#map canvas',{timeout:15000})
+ const sheet=await page.addStyleTag({content:'body > :not(#map){visibility:hidden!important}'})
+ async function photo(i,name){
+  await page.evaluate(i=>{document.querySelector('#area').click();document.querySelector('#places [data-loc="'+i+'"]').click()},i)
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  await page.screenshot({path:name+'.jpg',quality:94})
+ }
+ await photo(1,'Stasiun-Welum')
+ await photo(9,'Plaza-Rasa')
+ await photo(13,'Griya-Kulon')
+ await photo(11,'Pos-Polisi')
+ await photo(14,'Titip-Sepeda')
+ await photo(10,'Peron')
+ await sheet.evaluate(el=>el.remove())
+ await page.click('#housing')
+ await page.click('[data-zone="1"]');await page.click('[data-site="D4"]')
+ await page.click('#assign')
+ await page.waitForTimeout(700)
+ await page.screenshot({path:'D4.jpg',quality:93})
+ await page.click('#area')
+ await page.screenshot({path:'Peta-Welum.jpg',quality:93})
+ }finally{await browser.close()}
+})()

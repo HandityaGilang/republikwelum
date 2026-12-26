@@ -1,0 +1,29 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Welakarta · Republik Welum</title><style>/*CSS*/</style></head><body>
+<div id="map"></div><div id="wait">Membuka gerbang Welum…</div>
+<header><div id="brand"><span>REPUBLIK</span>Welum</div>
+<button class="card" id="area" aria-label="Peta wilayah Welakarta"></button>
+<button id="arrival" aria-label="Jadwal kedatangan"><span id="vehicle"></span><span id="nextName"></span><strong id="eta"></strong></button>
+<div class="flex top"><button id="press" aria-label="Berita Welum"></button><button id="time" title="Ganti waktu" aria-label="Ganti waktu"></button><button id="people" aria-label="Buku warga"></button><button id="help" aria-label="Cara bermain" class="round">?</button></div></header>
+<button class="card" id="busMenu" title="Rute Bus 01 (B)">Bus 01</button>
+<button class="card" id="chatToggle" title="Chat sekitar (Enter)" aria-label="Buka chat sekitar"><svg viewBox="0 0 24 24"><path d="M6 18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-8l-5 4zM7 9h10M7 13h6"/></svg>Chat</button>
+<section class="card" id="nearChat" hidden aria-label="Chat sekitar">
+<div class="chatHead"><strong>Chat sekitar</strong><small>Radius 8</small><button id="chatClose" aria-label="Tutup chat">×</button></div>
+<div id="chatLog" role="log" aria-live="polite"></div>
+<form id="chatForm"><input id="chatInput" maxlength="120" placeholder="Tulis pesan…" aria-label="Pesan untuk warga sekitar" autocomplete="off" enterkeyhint="send"><button aria-label="Kirim pesan"><svg viewBox="0 0 24 24"><path d="m3 3 19 9-19 9 3-9zM6 12h15"/></svg></button></form>
+</section>
+<aside id="figureCard" class="card" hidden><button id="figureClose" aria-label="Tutup profil">×</button><strong id="figureName"></strong><small id="figureRole"></small><div id="figureQuote"></div></aside>
+<div id="note" role="status"></div>
+<div id="radio" class="card">
+<button id="listen" aria-label="Putar radio"></button>
+<div id="stationName"><div id="fmTicker">99.9 Welum FM</div><div id="fmScale" aria-hidden="true"></div></div>
+<button id="mute" aria-label="Bisukan radio"></button>
+<button id="fmDebug" aria-label="Menu debug radio" title="Debug radio">•••</button></div>
+<aside id="djGreeting" hidden><div id="djPortrait"></div><div id="djCaption"><small>● &nbsp; ON AIR &nbsp; / &nbsp; 99.9</small><strong>Dimas Frekuensi</strong></div></aside>
+<nav id="tools"><button id="work" title="Pekerjaan harian">Kerja</button><button id="housing" aria-label="Pilih hunian" title="Pilih hunian">Hunian</button><button id="home" title="Kembali ke Tugu" aria-label="Kembali ke Tugu"></button><button id="plus" title="Perbesar" aria-label="Perbesar">+</button><button id="minus" title="Perkecil" aria-label="Perkecil">−</button></nav>
+<div id="stick"><i></i></div>
+<footer><div class="card" id="rideStrip" hidden><button id="seatMenu" hidden></button><span id="rideText"></span><button id="rideAction"></button></div><div id="tip"></div><div class="flex card" id="dock">
+<button id="view">Kota</button><button id="walk">Jalan</button><button id="tour">Tur</button><button id="avatar" aria-label="Edit avatar">Avatar</button>
+</div></footer>
+<dialog id="popup"><button id="close" aria-label="Tutup">×</button><section id="content"></section></dialog>
+<dialog id="studio" aria-label="Studio warga"></dialog>
+<script>/*GAME*/</script></body></html>

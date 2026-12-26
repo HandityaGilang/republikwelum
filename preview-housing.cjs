@@ -1,0 +1,41 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+ try{
+ const p=await browser.newPage({viewport:{width:1080,height:810}})
+ p.on('pageerror',e=>console.error(e))
+ await p.goto(require('url').pathToFileURL(require('path').resolve('Republik-Welum.html')).href)
+ await p.waitForSelector('#map canvas')
+ const click=s=>p.locator(s).evaluate(el=>el.click())
+ async function area(i){
+  await click('#area');await click('#places [data-loc="'+i+'"]')
+ }
+ const clean=await p.addStyleTag({content:'body > :not(#map){visibility:hidden!important}'})
+ async function save(name){
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+  await p.screenshot({path:name+'.jpg',quality:93})
+ }
+ await area(7);await save('Petak')
+ await area(8);await save('Taman-Kali')
+ await area(1);await save('Stasiun')
+ await area(2)
+ await p.setViewportSize({width:640,height:480})
+ await area(2)
+ for(let i=0;i<16;i++)await save('arus'+i)
+ await clean.evaluate(e=>e.remove())
+ await p.setViewportSize({width:1080,height:810})
+ await area(7)
+ await p.click('#housing')
+ await p.click('[data-site="B1"]')
+ await p.selectOption('#design','1')
+ await save('Pilih-Hunian')
+ await p.click('#assign')
+ await p.waitForSelector('#enterHome')
+ assert.match(await p.locator('#residence').innerText(),/Pelana/)
+ assert.equal(await p.locator('#assign').count(),0)
+ await p.click('#visit')
+ await save('Rumah-B1')
+ await area(7);await save('Kavling-Baru')
+ console.log('Housing OK')
+ }finally{await browser.close()}
+})()

@@ -1,0 +1,138 @@
+import {housingMap,addresses,vacancies,occupied} from './housing-map.js'
+import {plots,buildings,buildHouse} from './housing.js'
+import {T} from './engine.js'
+
+const styles=['Limasan','Pelana','Minimalis']
+const kinds=['Rumah','Kos','Apartemen']
+const details=['Kamar tidur, ruang keluarga, dapur dan ruang untuk meja makan','Satu kamar dengan tempat tidur, lemari dan kursi','Studio dengan area tidur, sofa dan dapur kecil']
+const key='welum.hunian.v1'
+const $=id=>document.getElementById(id)
+const units=buildings.flatMap(b=>addresses(b).map(name=>({...b,name})))
+function choices(kind){return kind===0?plots:units.filter(u=>u.kind===kinds[kind])}
+function resolve(data){
+ if(!data||!Number.isInteger(data.kind)||!kinds[data.kind]||!Number.isInteger(data.type)||!styles[data.type])return null
+ const site=choices(data.kind).find(u=>u.name===data.unit)
+ if(!site)return null
+ const address=data.kind?site.name:'Rumah '+styles[data.type]+' · '+site.name
+ return {...data,site,address,title:kinds[data.kind]}
+}
+export function myHome(){
+ try{return resolve(JSON.parse(localStorage.getItem(key)))}catch{return null}
+}
+export function roomKey(home){
+ return 'welum.room.v1.'+home.address+(home.moveId?'.'+home.moveId:'')
+}
+export function watchHome(home,onChange){
+ window.addEventListener('storage',e=>{
+  if(e.key!==key)return
+  const now=myHome()
+  if(now?.address!==home?.address||now?.moveId!==home?.moveId)onChange()
+ })
+}
+export function residences({panel,visit,enter,moved,camera,focus,finish}){
+ let owned=null,hit
+ function restore(){
+  const data=myHome()
+  if(!data||owned)return
+  owned=data
+  const {x,z}=data.site
+  if(!data.kind)buildHouse(plots.indexOf(data.site),data.type)
+  const w=data.kind?5.2:2.5,h=[4.3,7.1,14.4][data.kind]
+  hit=new T.Box3(new T.Vector3(x-w,0,z-(data.kind?2.5:2)),new T.Vector3(x+w,h,z+(data.kind?3.6:2.2)))
+ }
+ restore()
+ window.addEventListener('storage',e=>{
+  if(e.key===key){
+   const now=myHome()
+   if(now?.address!==owned?.address||now?.moveId!==owned?.moveId)location.reload()
+  }
+ })
+ const map=housingMap(camera,focus,finish,choose,()=>owned)
+ function start(){
+  try{occupied(owned);map.start()}catch{
+   panel('<h2>Hunian</h2><p>Data ketersediaan tidak dapat dibaca. Periksa penyimpanan browser sebelum memilih hunian.</p>')
+  }
+ }
+ function show(){
+  restore()
+  if(!owned){start();return}
+  panel('<div id="residence"><small>WELAKARTA · LEVEL 1</small><h2>Hunian saya</h2><h3>'+owned.address+'</h3><p>'+details[owned.kind]+'.</p>'+
+   '<button id="enterHome">Masuk '+owned.title.toLowerCase()+'</button><button id="visit">Lihat di kota</button><button id="moveHome">Pindah hunian</button>'+
+   '<p id="housingStatus" role="status">Kamu akan berpindah ke dalam hunian. Keluar untuk kembali ke depan hunianmu.</p></div>')
+  $('moveHome').onclick=start
+  $('visit').onclick=()=>visit(owned)
+  $('enterHome').onclick=()=>enter(owned)
+ }
+ function checkAvailable(site,choice,current){
+  if(!vacancies(site,occupied(current)).includes(choice.unit))throw Error('occupied')
+ }
+ function choose(site){
+  const kind=site.kind?kinds.indexOf(site.kind):0
+  const free=vacancies(site,occupied(owned))
+  if(!free.length){map.refresh();return}
+  const label=kind===1?'Kamar':'Unit'
+  panel('<div id="residence"><small>HUNIAN LEVEL 1</small><h2>'+(kind?site.name:'Kavling '+site.name)+'</h2>'+
+   (kind?'<b>'+free.length+' dari '+addresses(site).length+' '+label.toLowerCase()+' tersedia</b>':'')+
+   '<p>'+details[kind]+'.</p>'+
+   (kind?'<label>'+label+' tersedia<select id="unit">'+free.map((name,i)=>'<option value="'+i+'">'+label+' '+name.split(' · ')[1]+'</option>').join('')+'</select></label>':
+   '<label>Desain rumah<select id="design">'+styles.map((s,i)=>'<option value="'+i+'">Tipe '+'ABC'[i]+' · '+s+'</option>').join('')+'</select></label>')+
+   '<button id="assign">'+(owned?'Tinjau perpindahan':kind?'Pilih dan tempati':'Bangun dan tempati')+'</button><button id="backMap">Kembali ke peta</button>'+
+   '<p id="housingStatus" role="status">'+(owned?'Hunian sekarang · '+owned.address:'Satu hunian per profil browser. Pilihan tersimpan di perangkat ini.')+'</p></div>')
+  $('backMap').onclick=()=>{$('popup').close();map.refresh()}
+  $('assign').onclick=async()=>{
+   const choice={kind,type:kind?0:+$('design').value,unit:free[kind?+$('unit').value:0]}
+   if(owned){confirmMove(choice,site);return}
+   $('assign').disabled=true
+   const claim=()=>{
+    const current=myHome()
+    if(current)throw Error('changed')
+    checkAvailable(site,choice,current)
+    localStorage.setItem(key,JSON.stringify(choice))
+    restore()
+    if(!owned)throw Error('storage')
+   }
+   try{
+    if(navigator.locks)await navigator.locks.request(key,claim)
+    else claim()
+    map.stop();show()
+   }catch(e){
+    $('housingStatus').textContent=e.message==='occupied'?'Sudah terisi. Kembali ke peta untuk memilih lokasi lain.':'Hunian belum tersimpan. Periksa penyimpanan browser.'
+    $('assign').disabled=false
+   }
+  }
+ }
+ function confirmMove(choice,site){
+  const next=resolve(choice)
+  panel('<div id="residence"><small>PINDAH HUNIAN</small><h2>Pindah ke sini?</h2>'+
+   '<div class="moveSummary"><small>DARI</small><strong>'+owned.address+'</strong><small>KE</small><strong>'+next.address+'</strong></div>'+
+   '<p>'+(owned.kind?'Kamar atau unit lama akan dilepas.':'Rumah lama akan hilang dan kavlingnya kembali kosong.')+
+   ' Semua perabot masuk Gudang, termasuk yang sudah ditata. Hunian baru akan kosong.</p>'+
+   '<button id="confirmMove">Pindah dan simpan perabot</button><button id="cancelMove">Batal</button><p id="housingStatus" role="status"></p></div>')
+  $('cancelMove').onclick=()=>{map.stop();show()}
+  $('confirmMove').onclick=async()=>{
+   $('confirmMove').disabled=true
+   $('cancelMove').disabled=true
+   const transfer=()=>{
+    const current=myHome()
+    if(current?.address!==owned.address||current.moveId!==owned.moveId)throw Error('changed')
+    checkAvailable(site,choice,current)
+    // The starter furniture is nested by size. Keep the largest set acquired.
+    const kit=Math.max(current.kit||0,[3,1,2][current.kind],[3,1,2][next.kind])
+    const moveId=crypto.randomUUID?.()??crypto.getRandomValues(new Uint32Array(4)).join('-')
+    localStorage.setItem(key,JSON.stringify({...choice,kit,moveId}))
+    localStorage.removeItem(roomKey(current))
+   }
+   try{
+    if(navigator.locks)await navigator.locks.request(key,transfer)
+    else transfer()
+   }catch(e){
+    $('housingStatus').textContent=e.message==='occupied'?'Sudah terisi. Batalkan dan pilih lokasi lain.':'Perpindahan gagal. Periksa penyimpanan browser dan muat ulang.'
+    $('cancelMove').disabled=false
+    return
+   }
+   moved()
+  }
+ }
+ $('housing').onclick=()=>show()
+ return {map,show,get home(){return owned},contains:ray=>!!hit&&ray.intersectsBox(hit)}
+}

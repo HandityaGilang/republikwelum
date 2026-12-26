@@ -1,0 +1,105 @@
+{
+  "flow_id": "VCRMgvDmfa7DH1q4aROb",
+  "model_id": "eleven_v4",
+  "voices": {
+    "Dimas": "E2CzBnSgDl6hiBxUUlZu",
+    "Rara": "lsMf8Rbm5E1e9RAKnV15"
+  },
+  "completed": [
+    [
+      "2AlIQ8h1DkqCZ4BOu2sK",
+      "Ilc4ZzyO7vy5wo6kbxj7"
+    ],
+    [
+      "6ZYNDvHUy4Fed2sVKPXk",
+      "X8vFz86SG8ENxS6M4uFT"
+    ],
+    [
+      "Ajel9rgVxvG5rVqSdZAT",
+      "xRAuUMINqQV2oIO8a3k1"
+    ],
+    [
+      "dTTzx9xVYTl42EJ0wxD7",
+      "Gr8dhCHfr7tXkOGJDaOs"
+    ],
+    [
+      "MPicuYK9ebXawFntZIzV",
+      "jLMkIMfhKBHLMAGLvuaF"
+    ],
+    [
+      "rEr9ZwVYt2U3kneZk0y1",
+      "kmdTRFfph8Wo82Ud4WE8"
+    ],
+    [
+      "HVDhJJpHH5Fayci4fem1",
+      "EE3hHniLg5WRmshgQw2C"
+    ],
+    [
+      "HznKEMNcjyb6FB2ME80e"
+    ],
+    [
+      "VvVO0TTMEjNJwoI4rkGO",
+      "UOwwdod77dXRqunepm48"
+    ],
+    [
+      "uNkR3txxjNic3ppLDsjW",
+      "XmM2QYcvzluK0gDyUM3l"
+    ],
+    [
+      "cXUcw98vYSJJoU2GVR6R"
+    ],
+    [
+      "hsveHwdcNqRnxRPpvp4b",
+      "MHzETsrll0owmk92C6Zq"
+    ],
+    [
+      "y3by9ykB19ghQidzhN3C",
+      "pkKabimUUrjhKU6C4wYi"
+    ],
+    [
+      "INn8cRVBsu6kJ3BhG2Tk",
+      "Vw7LB6qJAkZHcUQWfR5V"
+    ]
+  ],
+  "remaining": [],
+  "assemble": "node audio/Studio-Rara/mix.cjs",
+  "continuation_flow_id": "MFYC3WYJsEV4mnCWrPtS",
+  "continuation": [
+    {
+      "index": 7,
+      "voice_id": "lsMf8Rbm5E1e9RAKnV15",
+      "prompt": "[serious] Menurutku, ini masih kurang siji, Mas."
+    },
+    {
+      "index": 8,
+      "voice_id": "E2CzBnSgDl6hiBxUUlZu",
+      "prompt": "[serious] Wah. Buat yang jualan di Plaza Rasa, mohon disimak, ya. Apa yang kurang, Mbak? Gulanya? Tehnya?"
+    },
+    {
+      "index": 9,
+      "voice_id": "lsMf8Rbm5E1e9RAKnV15",
+      "prompt": "[deadpan] Kurang satu gelas lagi, Mas. Lha wong dari tadi punyaku kok kamu sedot terus."
+    },
+    {
+      "index": 10,
+      "voice_id": "E2CzBnSgDl6hiBxUUlZu",
+      "prompt": "[sheepishly] Saya kira… ini sampel buat penyiar, Mbak."
+    },
+    {
+      "index": 11,
+      "voice_id": "lsMf8Rbm5E1e9RAKnV15",
+      "prompt": "[teasing] Sampel kok entek?"
+    },
+    {
+      "index": 12,
+      "voice_id": "E2CzBnSgDl6hiBxUUlZu",
+      "prompt": "[laughs] Waduh! Warga Welum, kita putar satu lagu dulu. Saya mau lari ke Plaza Rasa!"
+    },
+    {
+      "index": 13,
+      "voice_id": "lsMf8Rbm5E1e9RAKnV15",
+      "prompt": "[calling out] Mas! Esnya sedikit, ya!"
+    }
+  ],
+  "credits_added": 782
+}

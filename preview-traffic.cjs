@@ -1,0 +1,19 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+ try{
+ const page=await browser.newPage({viewport:{width:1120,height:790}})
+ const errors=[]
+ page.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)})
+ page.setDefaultTimeout(16000)
+ await page.goto(require('url').pathToFileURL(require('path').resolve('Republik-Welum.html')).href)
+ const shot=name=>page.screenshot({path:name+'.jpg',quality:95})
+ const click=s=>page.locator(s).evaluate(n=>n.click())
+ await page.waitForSelector('#map canvas')
+
+ await click('#area');await click('#places [data-loc="0"]')
+ await page.waitForTimeout(2700)
+ await shot('Lalu-Lintas-Tugu')
+ assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})()
