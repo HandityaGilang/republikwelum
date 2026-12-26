@@ -23,7 +23,8 @@ give the principle, the numbers are ours. Units are world units; the head is 0.7
 - **Blush is one flat ellipse**, a little redder than the skin. [Reze]
 - **A beard is one carved volume in the hair colour, a step darker.** It runs from sideburn to
   sideburn, stands off the jaw, follows each face shape, and its upper edge dips under the mouth so
-  the mouth stays readable. A moustache is one painted shape. [KayKit][Beard]
+  the mouth stays readable. Only under a scarf is it painted, because the cloth touches the jaw.
+  A moustache is one painted shape. [KayKit][Beard]
 
 ## Hair and cloth
 

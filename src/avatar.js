@@ -58,6 +58,8 @@ function portrait(p,skin,hair){
  arc(eyeX-42,eyeY-48+a+24,eyeX,eyeY-54+b+24,eyeX+44,eyeY-48+d+24,22,bristle)
  c.restore()
  }
+ // A scarf leaves no room for a solid beard, so this one is painted on its line.
+ if(p.detail===4&&p.hair===6)form(-450,78,[[-330,138,-220,170],[-150,188,-122,200],[-84,264,0,264],[84,264,122,200],[150,188,220,170],[330,138,450,78],[450,380,450,380],[-450,380,-450,380]],bristle)
  const m=184
  if(p.mouth===0)arc(-46,m,0,m+44,46,m)
  if(p.mouth===1){
@@ -84,11 +86,11 @@ function group(parent,x=0,y=0,z=0){
 // A beard is one carved shell from sideburn to sideburn. Its upper edge dips
 // under the mouth; its lower edge turns in below the jaw of each face shape.
 const cheek=[[0,-.264],[.17,-.256],[.31,-.198],[.55,-.17],[.82,-.138],[1.08,-.08],[1.3,-.045]]
-function beard(H,form,c,off=1){
+function beard(H,form,c){
  const line=[...cheek.slice(1).reverse().map(([a,y])=>[-a,y]),...cheek]
  const grid=[0,.35,.7,1].map(t=>line.map(([a,top])=>{
   const near=1-Math.abs(a)/1.3,low=Math.max(-.38+.1*(1-near)**3,onFace(form,a,-1)[1])
-  return onFace(form,a,top+(low-top)*t,off*(.026+.028*Math.sin(Math.PI*Math.min(1,t*.8)))*(.42+.58*near**.5))
+  return onFace(form,a,top+(low-top)*t,(.026+.028*Math.sin(Math.PI*Math.min(1,t*.8)))*(.42+.58*near**.5+.35*t*t))
  }))
  H.sheet(c,grid,{thick:.08,from:[0,-.1,0],limit:.5})
 }
@@ -131,9 +133,9 @@ export function makeAvatar(p,signature){
  const mask=portrait(p,skin,p.hair===6?dark:hair)
  head.add(new T.Mesh(faceShape(p.face),mask.mat))
  skull.loft(skin,[[0,-.102,.34,.034,.026],[0,-.104,.38,.02,.015]],{n:6})
- if(p.hair===14?p.hat:![2,6,9,10,16,18].includes(p.hair))for(const k of pair)
+ if(p.hair===14?p.hat||signature?.covered:![2,6,9,10,16,18].includes(p.hair))for(const k of pair)
  skull.loft(skin,[[k*.35,-.052,-.012,.05,.07],[k*.402,-.05,-.016,.058,.082],[k*.43,-.048,-.02,.038,.058]],{n:8})
- if(p.detail===4)beard(skull,p.face,mix(p.hair===6?dark:hair,dark,.25),p.hair===6?.6:1)
+ if(p.detail===4&&p.hair!==6)beard(skull,p.face,mix(hair,dark,.25))
  hairstyle(skull,p,hair,accent,signature?.covered)
  if(p.glasses)eyewear(skull,p.glasses,accent)
  if(p.hat)headwear(skull,p.hat,accent)
