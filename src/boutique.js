@@ -103,21 +103,21 @@ const nape=[
  [[.4,.33,.11,.01],[.1,.31,.145,.145],[-.12,.245,.15,.16]],
  [[.6,.33,.09,.01],[.62,.295,.115,.125],[.47,.212,.125,.14]]
 ],pressed=[
- [[-2.2,.24,.14,-.03],[-2.32,-.03,.19,.105]],
- [[2.12,.24,.14,-.03],[2.36,-.03,.19,.105]],
- [[3.05,.24,.14,-.03],[3.2,-.06,.17,.105]]
+ [[-2.2,.25,.13,-.03],[-2.25,.13,.19,.1],[-2.32,-.03,.19,.105]],
+ [[2.12,.25,.13,-.03],[2.2,.13,.19,.1],[2.36,-.03,.19,.105]],
+ [[3.05,.25,.13,-.03],[3.1,.13,.18,.1],[3.2,-.06,.17,.105]]
 ]
-// Headwear covers the crown and presses the curls flat. A hat leaves only the
-// curls below its brim.
+// A headband presses the curls flat. A hat leaves only those below its brim, and
+// they lose their middle bulge, which would push through it.
 function curls(H,c,hat){
  const lay=(list,change=q=>q)=>{for(const path of list)curl(H,c,path.map(change))}
  if(!hat){
   lay([...nape,...sides,...brow])
   for(const [x,y,z,w,h,deep,lean] of [[-.15,.29,-.01,.21,.24,.2,.5],[.16,.28,-.02,.2,.23,.215,-.5],[0,.27,-.18,.25,.21,.215,0]])puff(H,c,[x,y,z],[x*1.6,1,z],w,h,deep,lean)
- }else{
-  if(hat>7)lay(brow,([a,y,w,h])=>[a,y,w,h*.38])
-  lay(pressed,([a,y,w,h])=>[a,hat>7?y:y*.7-.06,w,h])
- }
+ }else if(hat>7){
+  lay(brow,([a,y,w,h])=>[a,y,w,h*.38])
+  lay(pressed)
+ }else lay(pressed.map(([root,,end])=>[root,end]),([a,y,w,h])=>[a,y*.7-.06,w,h])
 }
 // The afro is a cloud of the same curls at twice the size over one core.
 function afro(H,c){

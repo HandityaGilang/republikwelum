@@ -131,7 +131,7 @@ export function makeAvatar(p,signature){
  const mask=portrait(p,skin,p.hair===6?dark:hair)
  head.add(new T.Mesh(faceShape(p.face),mask.mat))
  skull.loft(skin,[[0,-.102,.34,.034,.026],[0,-.104,.38,.02,.015]],{n:6})
- if(![2,6,9,10,14,16,18].includes(p.hair))for(const k of pair)
+ if(p.hair===14?p.hat:![2,6,9,10,16,18].includes(p.hair))for(const k of pair)
  skull.loft(skin,[[k*.35,-.052,-.012,.05,.07],[k*.402,-.05,-.016,.058,.082],[k*.43,-.048,-.02,.038,.058]],{n:8})
  if(p.detail===4)beard(skull,p.face,mix(p.hair===6?dark:hair,dark,.25),p.hair===6?.6:1)
  hairstyle(skull,p,hair,accent,signature?.covered)
