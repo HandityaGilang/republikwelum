@@ -32,8 +32,9 @@ const span=ms=>{
 const LINK_MS=600000,WALK_MS=20000
 // Set while a ticket is seen, so a resident who comes back after the landing is still greeted, once.
 const waitingKey='welum.tiket.v1',invitedKey='welum.ajakan.v1'
-const recall=(store,key)=>{try{return store.getItem(key)}catch{return null}}
-const keep=(store,key,value)=>{try{value===null?store.removeItem(key):store.setItem(key,value)}catch{}} // Blocked storage costs a greeting.
+// Blocked storage throws on the first look at it, and costs no more than a greeting.
+const recall=(store,key)=>{try{return window[store].getItem(key)}catch{return null}}
+const keep=(store,key,value)=>{try{value===null?window[store].removeItem(key):window[store].setItem(key,value)}catch{}}
 
 const openings={
  umum:['Pindah ke Welakarta','Punya KTW, hunian, dan avatar sendiri untuk keliling kota. Semuanya gratis.'],
@@ -164,7 +165,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
 
  // ---- Arrival and the KTW card ----
  async function greet(){
-  keep(localStorage,waitingKey,null)
+  keep('localStorage',waitingKey,null)
   await refreshCity()
   if(!arrived())return
   if(popup.open)popup.close()
@@ -252,9 +253,15 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
    note:'Yang tersisa hanya angka total tayangan iklan, tanpa identitasmu.',stay:'Tetap jadi warga',go:'Hapus akun selamanya',glyph:'trash',back:account,
    act:async()=>{
     try{await api('/me',{method:'DELETE'})}catch{return state.me&&'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.'}
-    leaving='Akunmu sudah dihapus. Terima kasih pernah tinggal di Welakarta.'
-    endSession()
+    leave('Akunmu sudah dihapus. Terima kasih pernah tinggal di Welakarta.')
    }})
+ }
+ function leave(text){
+  leaving=text
+  endSession()
+  // Another answer may have ended the session a moment earlier, with its own words.
+  if(leaving)notify(leaving,9000)
+  leaving=null
  }
  async function logout(){
   $('logout').disabled=true
@@ -263,8 +270,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
    on('again',()=>{account();logout()});on('toAccount',account)
    return
   }
-  leaving='Kamu sudah keluar. Kapan pun mau kembali, kirim MASUK lewat DM'+(handle()?' @'+handle():'')+'.'
-  endSession()
+  leave('Kamu sudah keluar. Kapan pun mau kembali, kirim MASUK lewat DM'+(handle()?' @'+handle():'')+'.')
  }
  const linkIntro='Lanjut main di browser atau perangkat lain tanpa kirim DM lagi. Tautannya berlaku 10 menit dan sekali pakai.'
  function drawLink(problem){
@@ -329,10 +335,10 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
  async function countWalk(ms){
   if(walked>=WALK_MS||!canInvite())return
   walked+=ms
-  if(walked<WALK_MS||recall(sessionStorage,invitedKey))return
+  if(walked<WALK_MS||recall('sessionStorage',invitedKey))return
   try{await refreshTaken()}catch{return}
   if(!canInvite()||!free())return
-  keep(sessionStorage,invitedKey,'1')
+  keep('sessionStorage',invitedKey,'1')
   invite()
  }
 
@@ -420,7 +426,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   if(!sort)return
   sortedAt=now
   // A name that would cover another one waits. Those already showing go first, so names do not take turns blinking.
-  const taken=[...document.querySelectorAll('.nameTag,.figureTag:not([hidden])')].map(el=>el.getBoundingClientRect())
+  const taken=[...document.querySelectorAll('.nameTag,.figureTag:not([hidden]),.entrance')].map(el=>el.getBoundingClientRect())
   for(const {t,x,y} of seen.sort((a,b)=>b.t.on-a.t.on||b.y-a.y)){
    const r={left:x-t.w/2-4,right:x+t.w/2+4,top:y-t.h-3,bottom:y+3}
    t.on=!taken.some(o=>o.left<r.right&&o.right>r.left&&o.top<r.bottom&&o.bottom>r.top)
@@ -459,14 +465,15 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   phase=!me?'visitor':arrived()?'resident':'waiting'
   if(before!==phase||who!==me?.name){
    if(shown)showSheet(null)
+   if(before&&popup.open&&content.querySelector('.rw'))popup.close()
    sessions=link=null;folded=false;who=me?.name
   }
   render()
-  if(phase==='waiting')keep(localStorage,waitingKey,me.name)
+  if(phase==='waiting')keep('localStorage',waitingKey,me.name)
   if(phase==='resident'){
    // Without a saved look the resident would be missing from everybody's city.
    if(!me.look)sendLook(myLook()).catch(()=>{}) // The next answer of the server tries again.
-   if(recall(localStorage,waitingKey)===me.name||before==='waiting')greet()
+   if(recall('localStorage',waitingKey)===me.name||before==='waiting')greet()
   }
   if(phase==='visitor'&&before&&before!=='visitor'){
    if(popup.open)popup.close()
