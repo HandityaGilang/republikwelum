@@ -1,12 +1,13 @@
 import {T,town,group,box,ball,tube,beam,wall,PI} from './engine.js'
 
 const green=0x098449, yellow=0xffde36, charcoal=0x263039
-// The main sign, as in civic.js boards. The second one keeps the warteg's own name.
+// The board on the canopy, as in civic.js boards. The two signs under the canopy keep the warteg's own name.
 export const sign=[]
-function lettering(g,x,w,badge){
+function lettering(g,x,w,badge,board){
+ const tall=board?board.h:1
  const canvas=document.createElement('canvas')
  canvas.width=1024
- canvas.height=Math.round(1024/w)
+ canvas.height=Math.round(1024*tall/w)
  const c=canvas.getContext('2d'), h=canvas.height
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
  function line(text,y,size,font,color='#bd1b26',outline=true){
@@ -17,7 +18,10 @@ function lettering(g,x,w,badge){
   }
   c.fillStyle=color;c.fillText(text,512,h*y,972)
  }
- if(badge){
+ if(board){
+  c.fillStyle='#ffe07a';c.fillRect(0,0,1024,h)
+  line('NASI RAMES',.44,.5,'bold @ Georgia')
+ }else if(badge){
   c.beginPath();c.ellipse(512,h*.35,422,h*.26,0,0,2*PI)
   c.strokeStyle='#ffce50';c.lineWidth=13;c.stroke()
   line('WKB',.36,.34,'italic 900 @ Arial Black')
@@ -28,12 +32,22 @@ function lettering(g,x,w,badge){
   line('B A R U',.735,.185,'900 @ Arial Black')
  }
  c.fillStyle='#087448';c.fillRect(0,h*.835,1024,h*.165)
- line(badge?'E X E C U T I V E':'SEDIA SOTO AYAM',.922,.144,'bold @ Arial','#ffdc62',false)
+ line(board?'LAUK LENGKAP SETIAP HARI':badge?'E X E C U T I V E':'SEDIA SOTO AYAM',.922,.144,'bold @ Arial','#ffdc62',false)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- const m=new T.Mesh(new T.PlaneGeometry(w,1),new T.MeshBasicMaterial({map,transparent:true}))
- m.position.set(x,1.5,2.067);g.add(m)
- if(!badge)sign.push({at:g,x,y:1.5,z:2.067,ry:0,w,h:1,own:[m]})
+ const m=new T.Mesh(new T.PlaneGeometry(w,tall),new T.MeshBasicMaterial({map,transparent:true}))
+ m.position.set(x,board?.y??1.5,board?.z??2.067);g.add(m)
+ return m
+}
+// Stands on the canopy's front edge: under it, the canopy hides two thirds of a sign from every camera.
+function canopyBoard(g){
+ const w=3.2,h=1.1,y=3.42,z=3.36
+ box(g,green,0,y,z-.07,w+.16,h+.16,.1)
+ for(const k of [-1.2,1.2]){
+  box(g,green,k,2.75,z-.07,.09,.26,.09)
+  beam(g,charcoal,[k,3.62,z-.1],[k,2.66,2.45],.028)
+ }
+ sign.push({at:g,x:0,y,z,ry:0,w,h,own:[lettering(g,0,w,false,{y,z,h})]})
 }
 
 function scooter(g){
@@ -116,5 +130,6 @@ export function warteg(){
   tube(g,charcoal,x,2.426,2.99,.045,.14)
   ball(g,-1,x,2.315,2.99,.117,.157,.117)
  }
+ canopyBoard(g)
  scooter(g)
 }

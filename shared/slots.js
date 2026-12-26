@@ -8,7 +8,7 @@ export const SLOTS = [
   { id: 'billboard-4', kind: 'billboard', name: 'Baliho 4', place: 'Bioskop Welum', note: 'Dari sudut kamera awal, sekitar seperenam papan tertutup bangunan di sebelahnya.' },
   { id: 'radio-break', kind: 'radio', name: 'Radio', place: 'Jeda tiap tiga lagu', note: '' },
   { id: 'venue-es-teh', kind: 'venue', name: 'Kios Es Teh', place: 'Plaza Rasa', note: 'Papan kecil: baru dihitung sebagai Terlihat bila kamera cukup dekat.' },
-  { id: 'venue-warteg', kind: 'venue', name: 'Warteg Karunia Baru', place: 'Dekat jembatan', note: 'Papan kecil di bawah kanopi: dari sudut kamera awal maupun mode Jalan hanya tampak paling banyak sepertiganya, sehingga jarang dihitung sebagai Terlihat.' },
+  { id: 'venue-warteg', kind: 'venue', name: 'Warteg Karunia Baru', place: 'Dekat jembatan', note: 'Papan kecil di atas kanopi: tampak utuh dari sudut kamera awal dan mode Jalan, tetapi baru dihitung sebagai Terlihat bila kamera cukup dekat. Bila sudut kamera direndahkan, apartemen di seberang jalan bisa menutupinya.' },
   { id: 'venue-kopi-lor', kind: 'venue', name: 'Kopi Lor', place: 'Simpang Tugu', note: 'Papan kecil: baru dihitung sebagai Terlihat bila kamera cukup dekat.' },
 ];
 
