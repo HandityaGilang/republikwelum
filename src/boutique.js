@@ -73,10 +73,10 @@ function puff(H,c,centre,out,w,h,deep,lean=0){
 }
 // One loose curl: a comma from the crown that widens and rolls under at a round
 // end. The path lists [angle, height, half width, lift].
-function curl(H,c,path){
+function curl(H,c,path,across=[-1,-.82,-.45,0,.45,.82,1]){
  const [[b,z],[a,y,w,h]]=path.slice(-2),k=w/Math.hypot((a-b)*.38,y-z)
  const rows=[...path,...[[.45,.9,.86],[.82,.6,.5],[1,.1,-.35]].map(([t,u,v])=>[a+(a-b)*k*t,y+(y-z)*k*t,w*u,h*v])]
- const at=rows.map(([a,y])=>new T.Vector3(...onHead(a,y,.03))),across=[-1,-.82,-.45,0,.45,.82,1],n=across.length
+ const at=rows.map(([a,y])=>new T.Vector3(...onHead(a,y,.03))),n=across.length
  const points=rows.flatMap(([a,y,w,h],j)=>{
   const out=new T.Vector3(...onHead(a,y,.08)).sub(at[j]).normalize()
   const side=at[Math.min(at.length-1,j+1)].clone().sub(at[Math.max(0,j-1)]).cross(out).normalize()
@@ -110,13 +110,14 @@ const nape=[
 // A headband presses the curls flat. A hat leaves only those below its brim, and
 // they lose their middle bulge, which would push through it.
 function curls(H,c,hat){
- const lay=(list,change=q=>q)=>{for(const path of list)curl(H,c,path.map(change))}
+ const lay=(list,change=q=>q,across)=>{for(const path of list)curl(H,c,path.map(change),across)}
  if(!hat){
   lay([...nape,...sides,...brow])
   for(const [x,y,z,w,h,deep,lean] of [[-.15,.29,-.01,.21,.24,.2,.5],[.16,.28,-.02,.2,.23,.215,-.5],[0,.27,-.18,.25,.21,.215,0]])puff(H,c,[x,y,z],[x*1.6,1,z],w,h,deep,lean)
  }else if(hat>7){
-  lay(brow,([a,y,w,h])=>[a,y,w,h*.38])
-  lay(pressed)
+  const flat=[-1,-.72,0,.72,1]
+  lay(brow,([a,y,w,h])=>[a,y,w,h*.38],flat)
+  lay(pressed,undefined,flat)
  }else lay(pressed.map(([root,,end])=>[root,end]),([a,y,w,h])=>[a,y*.7-.06,w,h])
 }
 // The afro is a cloud of the same curls at twice the size over one core.
