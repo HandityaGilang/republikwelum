@@ -2,6 +2,7 @@ import {booth} from './radio-studio.js'
 import {T,world,PI,group,tube} from './engine.js'
 import {makeAvatar} from './avatar.js'
 import {preset} from './wardrobe.js'
+import {arch,headwear,lock,peci} from './boutique.js'
 
 // These meshes are attached only at construction, outside the wearable catalog.
 const gold='#ffbf39',ivory='#fff5d9',ink='#172238',red='#c93243',aqua='#26e5dc'
@@ -50,54 +51,42 @@ function greet(arms,t,h,body,quick){
   arms[0].elbow.rotation.x-=.69*up
  }
 }
+// Sashes and straps run over the shoulder and lie on the garment.
+function diagonal(cut,c,H,shift,width,off){
+ for(const side of sides)cut.strap(c,[[-.2,.06,.02],[-.13,.3,.024],[-.02,.56],[.08,.78],[.12,.94]].map(([x,y,near])=>[x+shift,H*y,near]),width,{side,off})
+}
 const leader={
- hair:'#a1a5af',top:'#122843',
+ hair:'#a1a5af',covered:true,top:'#122843',
  head(m){
-  m.cone('#11192c',0,.364,-.025,.924,.414,.84,.925)
-  m.cone('#1e3048',0,.202,-.025,.933,.066,.852)
-  m.cone(gold,0,.241,-.025,.93,.018,.851)
-  star(m,0,.39,.382,.099,gold)
-  for(const k of sides){
-   m.ell('#494553',k*.078,-.153,.334,.175,.067,.062,-k*.23)
-   m.ell('#d0d2cc',k*.383,.042,-.014,.1,.21,.15)
-  }
+  peci(m,'#1d1a26')
+  m.stack(gold,[[.142,.422,.44],[.17,.422,.439]],{n:20,p:2})
+  star(m,0,.265,.412,.09,gold)
+  for(const k of sides)m.loft('#d0d2cc',[[k*.008,-.142,.366,.024,.03],[k*.07,-.15,.362,.026,.034],[k*.135,-.148,.342,.008,.012]],{n:6})
  },
- body(m,H,d){
-  m.box(gold,0,H*.4,d+.026,.141,.70,.035,-.78)
-  m.box(red,0,H*.4,d+.047,.108,.705,.022,-.78)
-  m.box(ivory,0,H*.4,d+.06,.031,.7,.012,-.78)
-  for(const k of sides){
-   m.ell(gold,k*.306,H*.88,0,.25,.093,.32)
-   for(let j=-1;j<=1;j++)m.box(gold,k*.396,H*.8,j*.074,.026,.09,.03)
-  }
-  star(m,-.156,H*.51,d+.05,.066,gold)
-  m.ell(gold,-.224,.019,d+.07,.157,.157,.041)
-  m.ell(ink,-.224,.019,d+.092,.101,.101,.024)
-  star(m,-.224,.019,d+.107,.04,gold)
+ body(m,H,cut){
+  diagonal(cut,red,H,-.034,.07,.055);diagonal(cut,ivory,H,.034,.07,.055)
+  for(const k of sides)m.block(gold,k*.262,H*.905,0,.16,.045,.18,{rz:-k*.42})
+  m.stud(ivory,...cut.place(-.125,H*.66,.02),.1,.024,.25)
+  star(m,...cut.place(-.125,H*.66,.05),.054,gold)
  },gesture(arms,t,h,b){greet(arms,t,h,b,false)}
 }
 const radio={
  hair:'#422058',top:'#57268b',
  head(m){
+  arch(m,ink,.075,.07,.03);arch(m,aqua,.085,.03,.026)
   for(const k of sides){
-   m.ell(ink,k*.45,-.006,0,.222,.406,.36)
-   m.ell(aqua,k*.496,0,.014,.172,.335,.327)
-   m.ell('#382959',k*.534,0,.02,.133,.261,.24)
-   for(let i=-1;i<=1;i++)m.box(ivory,k*.602,0,.015+i*.048,.01,i?.073:.15,.023)
+   m.loft(ink,[[k*.385,-.05,0,.13,.15],[k*.45,-.05,0,.135,.155]],{n:10,p:2.4})
+   m.loft(aqua,[[k*.445,-.05,0,.12,.14],[k*.49,-.05,0,.118,.138]],{n:10,p:2.4})
+   m.loft('#382959',[[k*.485,-.05,0,.085,.1],[k*.51,-.05,0,.075,.09]],{n:10,p:2.4})
+   for(let i=-1;i<=1;i++)m.box(ivory,k*.514,-.05,i*.05,.014,i?.06:.12,.024)
   }
-  m.add(new T.TorusGeometry(.473,.049,6,24,PI),ink,0,.039,0,1,1,1)
-  m.add(new T.TorusGeometry(.473,.022,6,24,PI),aqua,0,.039,.048,1,1,1)
-  m.box(ink,-.49,.229,0,.03,.56,.03,.19)
-  m.ell('#ff5164',-.544,.52,0,.105,.105,.105)
-  m.box(ink,.393,-.11,.212,.035,.041,.404,0,.31,-.46)
-  m.box(ink,.214,-.167,.388,.223,.031,.032,.04,0,-.28)
-  m.ell(ink,.106,-.165,.418,.15,.106,.094)
-  m.ell(aqua,.11,-.16,.464,.066,.055,.025)
-  for(let j=0;j<3;j++)m.ell(j===1?aqua:'#9053da',-.2+j*.113,.257,.306,.136,.296,.127,-.87)
+  m.loft(ink,[[-.45,.06,-.02,.028],[-.485,.52,-.02,.02]],{n:6})
+  m.ell('#ff5164',-.488,.56,-.02,.115,.115,.115)
+  m.loft(ink,[[.45,-.12,.05,.02],[.4,-.2,.25,.018],[.25,-.215,.385,.018],[.17,-.205,.41,.018]],{n:6})
+  m.ell(ink,.13,-.2,.412,.13,.1,.09);m.ell(aqua,.125,-.198,.442,.07,.06,.05)
  },
- body(m,H,d){
-  m.box(ink,0,.216,d+.032,.392,.226,.053)
-  for(let j=-3;j<=3;j++)m.box(j%2?aqua:'#ff71a8',j*.05,.212,d+.063,.03,[.065,.124,.178,.097][Math.abs(j)],.014)
+ body(m,H,cut){
+  for(let j=-2;j<=2;j++)cut.patch(j%2?aqua:'#ff71a8',j*.062-.02,j*.062+.02,H*.45-[.1,.075,.04][Math.abs(j)],H*.45+[.1,.075,.04][Math.abs(j)],{off:.02})
  },gesture(arms,t,h,b){
   rest(arms,t,h,b)
   const u=t%7.4,listen=hold(u,.08,1.15,4.54,1.22),beat=Math.sin(t*4.56)
@@ -110,50 +99,53 @@ const radio={
  }
 }
 const cook={
- top:'#d63945',hair:'#582337',
+ top:'#d63945',hair:'#582337',covered:true,
  head(m){
-  m.cone(ivory,0,.389,0,.862,.384,.836,1.07)
-  m.cone(red,0,.252,0,.872,.112,.856,1.02)
-  for(let i=0;i<7;i++){
-   const a=i*2*PI/7
-   m.ell(ivory,.313*Math.cos(a),.59,.298*Math.sin(a),.46,.432,.436)
-  }
-  m.ell(ivory,0,.667,0,.737,.46,.748)
-  m.ell(red,.23,.33,.427,.218,.221,.148)
-  for(const k of sides)m.ell('#2b975b',.23+k*.062,.446,.437,.16,.072,.08,k*.48)
-  for(const k of sides)m.ell(gold,k*.434,-.158,.048,.092,.145,.087)
+  m.stack(ivory,[[.14,.415,.4],[.37,.4,.385]],{n:16,p:2.4})
+  m.stack(red,[[.135,.424,.408],[.2,.422,.406]],{n:16,p:2.4})
+  m.sheet(ivory,[[.33,.38],[.42,.5],[.55,.53],[.65,.4],[.68,0]].map(([y,w],j)=>Array.from({length:25},(_,i)=>{
+   const a=i*PI/12-PI,r=w*(i%2?.9:1);return [Math.sin(a)*r,y,Math.cos(a)*r*.96]
+  })),{thick:.05,from:[0,.4,0]})
+  m.ell(red,.2,.25,.4,.19,.17,.13)
+  for(const k of [-1,0,1])m.loft('#2b975b',[[.2,.33,.42,.02,.014],[.2+k*.06,.345-Math.abs(k)*.02,.45,.022,.012],[.2+k*.09,.325-Math.abs(k)*.02,.46,.006]],{n:4})
  },
- body(m,H,d){
-  m.box(ivory,0,.147,d+.028,.394,.45,.044)
-  for(const k of sides)m.box(ivory,k*.169,.42,d+.023,.053,.238,.03,-k*.14)
-  for(let i=-2;i<=2;i++)m.box('#e45151',i*.076,.034,d+.055,.038,.148,.018)
-  m.ell(red,0,.236,d+.069,.184,.176,.043)
-  m.ell('#358855',.036,.323,d+.091,.116,.048,.026,.51)
+ body(m,H,cut){
+  const low=-.19
+  cut.patch(ivory,-.165,.165,low,.06,{rows:cut.skirt,off:.022,thick:.03})
+  cut.patch(ivory,-.15,.15,.03,H*.74,{off:.022,thick:.03,taper:.2})
+  for(let i=-2;i<=2;i++)cut.patch(red,i*.064-.018,i*.064+.018,low+.02,-.06,{rows:cut.skirt,off:.032})
+  for(const k of sides){
+   cut.strap(ivory,[[k*.11,H*.7],[k*.11,H*.82],[k*.085,H*.94]],.04,{off:.022})
+   m.block(ivory,k*.075,H*.17,-cut.depth-.045,.12,.075,.04,{rz:k*.35})
+  }
+  cut.patch(ivory,-.2,.2,H*.12,H*.21,{side:-1,off:.02})
+  m.block(red,0,H*.165,-cut.depth-.05,.05,.055,.05)
+  m.ell(red,...cut.place(0,H*.42,.035),.18,.16,.06)
+  for(const k of [-1,0,1])m.loft('#2b975b',[[0,H*.42+.07,cut.depth+.052,.018,.012],[k*.055,H*.42+.085-Math.abs(k)*.02,cut.depth+.068,.02,.012],[k*.08,H*.42+.06,cut.depth+.07,.006]],{n:4})
  },gesture(arms,t,h,b){greet(arms,t,h,b,true)}
 }
 const farmer={
- hair:'#e5d6b7',top:'#196755',
+ hair:'#e5d6b7',covered:true,top:'#196755',
  head(m){
-  m.cone('#88532e',0,.324,0,1.49,.286,1.49,.26)
-  m.cone('#f2b549',0,.38,0,1.485,.403,1.485,.088)
-  m.cone('#ffe3a1',0,.204,0,1.513,.046,1.513,.94)
-  m.cone('#258053',0,.54,0,.441,.078,.441,.48)
-  for(let i=0;i<12;i++){
-   const a=i*PI/6
-   m.ell('#f7d172',.641*Math.sin(a),.243,.641*Math.cos(a),.047,.026,.047)
-  }
-  for(const k of sides)m.ell(ivory,k*.119,-.172,.342,.268,.103,.097,-k*.35)
-  m.ell(ivory,0,-.314,.204,.387,.335,.229)
-  m.ell('#6fc943',.086,.651,0,.251,.094,.083,.64)
-  m.ell('#34974b',-.08,.647,0,.212,.095,.083,-.69)
+  m.stack('#88532e',[[.1,.7,.7],[.13,.7,.7]],{n:16,p:2})
+  m.stack('#f2b549',[[.115,.715,.715],[.15,.715,.715],[.3,.43,.43],[.31,.4,.4],[.47,.07,.07]],{n:16,p:2})
+  m.stack('#d08f35',[[.292,.45,.45],[.318,.4,.4]],{n:16,p:2})
+  m.loft('#34974b',[[0,.45,0,.02],[0,.56,0,.016]],{n:5})
+  for(const k of sides)m.loft(k>0?'#6fc943':'#34974b',[[0,.54,0,.014,.012],[k*.08,.61+k*.02,0,.05,.014],[k*.19,.62+k*.03,0,.008]],{n:4})
+  lock(m,ivory,[[-1.12,-.04,.012],[-.7,-.17,.02],[-.3,-.225,.026],[0,-.235,.026],[.3,-.225,.026],[.7,-.17,.02],[1.12,-.04,.012]],
+   [[-1.0,-.2,.02],[-.66,-.37,.03],[-.33,-.385,.03],[0,-.5,.012],[.33,-.385,.03],[.66,-.37,.03],[1.0,-.2,.02]],.05,{rows:3,thick:.13,hang:.45})
+  for(const k of sides)m.loft(ivory,[[k*.006,-.14,.372,.026,.034],[k*.08,-.155,.37,.032,.038],[k*.165,-.185,.34,.008,.012]],{n:6})
  },
- body(m,H,d){
-  m.box('#b55625',0,.142,d+.036,.143,.656,.053,.81)
-  for(let j=-2;j<=2;j++)m.box(gold,j*.087,.142-j*.084,d+.065,.072,.026,.018,.81)
-  m.cone('#a06331',0,.268,-.345,.6,.59,.45,1.29)
+ body(m,H,cut){
+  const z=-cut.depth-.15
+  diagonal(cut,'#b55625',H,0,.1,.02)
+  for(const [x,y] of [[-.165,.2],[-.075,.44],[.03,.67]])m.stud(gold,...cut.place(x,H*y,.036),.05,.018)
+  m.stack('#a06331',[[.02,.17,.13,0,z+.03],[.44,.27,.17,0,z]],{n:8,p:3,turn:PI/8})
+  for(const [y,w,q] of [[.1,.196,.142],[.26,.234,.158],[.41,.27,.176]])m.stack('#c98a45',[[y,w,q,0,z+.03-.07*y],[y+.05,w+.008,q+.004,0,z+.03-.07*y]],{n:8,p:3,turn:PI/8})
   for(let j=-2;j<=2;j++){
-   m.ell('#dda339',j*.181,.874,-.36,.118,.68,.115,-.22*j)
-   m.ell('#98c342',j*.16,.74,-.34,.101,.55,.083,-.31*j)
+   const x=j*.09,top=.8-.05*Math.abs(j),q=z-.03*(j%2)
+   m.loft('#98c342',[[x*.7,.38,q,.016],[x,top-.16,q,.014]],{n:4})
+   m.loft('#dda339',[[x,top-.2,q,.02],[x*1.1,top-.04,q,.05,.045],[x*1.3,top,q-.06,.045,.04],[x*1.45,top-.1,q-.13,.012]],{n:5})
   }
  },gesture(arms,t,h,b){
   rest(arms,t*.69,h,b)
@@ -166,24 +158,19 @@ const farmer={
  }
 }
 const photo={
- hair:'#195477',top:'#f18123',
+ hair:'#195477',covered:true,top:'#f18123',
  head(m){
-  m.ell('#ba2453',0,.334,-.022,1.04,.471,.963,.19)
-  m.ell('#fb4874',-.06,.435,-.013,1.03,.388,.904,.19)
-  m.box(ink,-.109,.624,0,.061,.133,.054,.23)
-  star(m,.232,.415,.425,.106,gold)
-  for(const k of sides)m.ell(aqua,k*.416,-.152,0,.088,.164,.094)
+  headwear(m,3,'#e23a63')
+  star(m,.2,.31,.385,.1,gold)
  },
- body(m,H,d){
-  for(const k of sides)m.box(ink,k*.131,.383,d+.022,.037,.32,.035,-k*.46)
+ body(m,H,cut){
+  for(const k of sides)cut.strap(ink,[[k*.17,H*.36],[k*.15,H*.62],[k*.1,H*.93]],.04,{off:.03})
  },prop(m,d){
-  m.box(ink,0,.175,d+.109,.46,.289,.208)
-  m.box('#c6e1ce',0,.263,d+.151,.465,.08,.167)
-  m.box(ink,.026,.338,d+.119,.157,.063,.092)
-  m.box(red,-.154,.329,d+.147,.061,.066,.062)
-  for(const [z,r,c] of [[.228,.13,ink],[.27,.107,'#98abb6'],[.301,.086,'#153754'],[.313,.056,'#28b8cc']])
-   m.add(new T.CylinderGeometry(r,r,.056,16),c,.026,.16,d+z,1,1,1,PI/2)
-  m.ell(ivory,.007,.186,d+.345,.033,.033,.013)
+  m.block(ink,0,.175,d+.109,.36,.24,.16)
+  m.block('#c6e1ce',0,.262,d+.109,.366,.07,.166)
+  m.block(ink,.02,.318,d+.109,.14,.06,.1);m.block(red,-.125,.31,d+.109,.06,.04,.06)
+  for(const [z,r,c] of [[.215,.108,ink],[.25,.09,'#98abb6'],[.268,.074,'#153754'],[.276,.052,'#28b8cc']])m.stud(c,.02,.165,d+z,2*r,.06,0,0,14)
+  m.ell(ivory,0,.19,d+.308,.032,.032,.014)
  },gesture(arms,t,h,b,camera){
   rest(arms,t,h,b)
   const u=t%6.9,raise=hold(u,.46,1.26,3.38,1.35)
