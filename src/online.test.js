@@ -75,6 +75,13 @@ test('an answer asked for before a change cannot undo it',async()=>{
  late=refreshMe()
  await sendLook({hair:9});answer(ok(resident));await late
  assert.deepEqual(state.me.look,{hair:5})
+ // The session ends while an older answer is still on its way.
+ late=refreshMe()
+ const slow=answer
+ globalThis.fetch=async()=>no(401,'no_session')
+ await assert.rejects(api('/me/sessions'),{code:'no_session'})
+ slow(ok(resident));await late
+ assert.equal(state.me,null)
 })
 
 test('polling stops while hidden, resumes on return and never stacks',async t=>{
