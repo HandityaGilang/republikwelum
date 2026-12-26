@@ -75,6 +75,7 @@
 .n td .sub { display: block; }
 .n .baris { cursor: pointer; }
 .n .baris:hover td { background: var(--paper-2); }
+.n .baris td:nth-child(n+3) { white-space: nowrap; }
 .n .st { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .n .st.tunggu { color: var(--warn); font-weight: 600; }
 .n .st.tunggu::before { content: ""; width: 12px; height: 11px; background: var(--warn-mark); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
