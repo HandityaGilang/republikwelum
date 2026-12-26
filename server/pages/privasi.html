@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kebijakan Privasi, Republik Welum</title>
+<link rel="stylesheet" href="/pages.css">
+</head>
+<body>
+<main class="kolom">
+ <a class="btn kembali" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6L9 12L15 18"/></svg><span>Lihat kota</span></a>
+ <script>
+ // Opened from the registration form (#daftar), the button closes this tab: the form is still open behind it.
+ if(location.hash==='#daftar'){
+  const back=document.querySelector('.kembali')
+  back.lastChild.textContent='Kembali ke pendaftaran'
+  back.addEventListener('click',event=>{event.preventDefault();close();history.back()})
+ }
+ </script>
+ <p class="draf">Draf, menunggu tinjauan ahli hukum.</p>
+ <h1>Kebijakan Privasi</h1>
+ <p>Halaman ini menjelaskan data yang kami simpan tentangmu, tujuannya, dan cara menghapusnya.</p>
+ <h2>Yang kami simpan</h2>
+ <ul>
+ <li>ID Instagram khusus untuk layanan ini, sebagai kunci masuk.</li>
+ <li>Nama warga, tahun lahir saja (tanpa tanggal dan bulan), serta waktu dan versi teks persetujuanmu.</li>
+ <li>Tiket, nomor KTW, hunian, dan tampilan avatar.</li>
+ <li>Aktivitas bermain, termasuk catatan tayangan iklan.</li>
+ <li>Sesi masuk dan jenis browser yang dipakai.</li>
+ </ul>
+ <h2>Yang tidak kami simpan</h2>
+ <p>Nama akun Instagram, foto profil, daftar pengikut, dan isi DM-mu. Kata MASUK hanya dipakai untuk membuat tautan.</p>
+ <h2>Untuk apa</h2>
+ <p>Untuk menjalankan akunmu dan menghitung tayangan iklan. Pengiklan hanya menerima angka total. Nama, akun, dan perangkatmu tidak pernah ada di laporan mereka.</p>
+ <h2>Masa simpan data</h2>
+ <table>
+ <tr><th>Data</th><th>Disimpan</th></tr>
+ <tr><td>Akun, KTW, hunian, avatar</td><td>Sampai kamu menghapus akun</td></tr>
+ <tr><td>Catatan tautan masuk</td><td>Selama 24 jam</td></tr>
+ <tr><td>Sesi masuk</td><td>Paling lama 30 hari, atau 14 hari kalau tidak aktif</td></tr>
+ <tr><td>Catatan tayangan iklan</td><td>Selama 90 hari, setelah itu hanya angka totalnya</td></tr>
+ </table>
+ <h2>Tempat penyimpanan</h2>
+ <p>Data disimpan di server Cloudflare di Singapura.</p>
+ <h2>Usia minimal</h2>
+ <p>Warga harus berusia minimal 18 tahun. Kalau usiamu belum cukup, data yang kamu isi tidak kami simpan.</p>
+ <h2>Menarik persetujuan dan menghapus akun</h2>
+ <p>Menghapus akun otomatis menarik persetujuanmu. Buka Akun saya, lalu pilih Hapus akun. Datamu terhapus saat itu juga. Kamu juga bisa mengirim email ke [alamat email pengelola].</p>
+</main>
+</body>
+</html>

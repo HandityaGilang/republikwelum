@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syarat Penggunaan, Republik Welum</title>
+<link rel="stylesheet" href="/pages.css">
+</head>
+<body>
+<main class="kolom">
+ <a class="btn kembali" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6L9 12L15 18"/></svg><span>Lihat kota</span></a>
+ <script>
+ // Opened from the registration form (#daftar), the button closes this tab: the form is still open behind it.
+ if(location.hash==='#daftar'){
+  const back=document.querySelector('.kembali')
+  back.lastChild.textContent='Kembali ke pendaftaran'
+  back.addEventListener('click',event=>{event.preventDefault();close();history.back()})
+ }
+ </script>
+ <p class="draf">Draf, menunggu tinjauan ahli hukum.</p>
+ <h1>Syarat Penggunaan</h1>
+ <p>Dengan mendaftar, kamu menyetujui aturan tinggal di Welakarta berikut ini.</p>
+ <h2>Siapa yang boleh jadi warga</h2>
+ <p>Warga berusia 18 tahun ke atas. Satu akun Instagram untuk satu warga.</p>
+ <h2>Nama dan perilaku</h2>
+ <p>Pilih nama yang tidak menghina dan tidak menyamar sebagai orang lain. Akun yang melanggar bisa kami tutup.</p>
+ <h2>Kredit dan barang di kota</h2>
+ <p>Kredit Welum adalah uang permainan. Kredit tidak bisa dibeli, diuangkan, atau dipindahkan ke luar permainan.</p>
+ <h2>Iklan</h2>
+ <p>Sebagian papan, kios, dan siaran radio adalah iklan berbayar. Semuanya diberi tanda Iklan.</p>
+ <h2>Tokoh dan tempat</h2>
+ <p>Welakarta adalah kota parodi. Tokoh dan tempatnya rekaan.</p>
+ <h2>Pengelola</h2>
+ <p>[Nama badan usaha], [alamat email pengelola].</p>
+</main>
+</body>
+</html>
