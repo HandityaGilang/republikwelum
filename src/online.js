@@ -30,12 +30,14 @@ export function allowed(name){
 // A failed request keeps the last good answer; the next poll asks again.
 // Every request for state.me and every change to it takes a number: an answer older than the latest is dropped.
 let latest=0,known=false
-events.noSession=()=>{
+// The server ended this browser's session: a 401, a logout or a deleted account.
+export function endSession(){
  known=true;latest++
  if(!state.me)return
  state.me=null
  emit('me')
 }
+events.noSession=endSession
 export async function refreshMe(){
  const mine=++latest
  let me

@@ -24,6 +24,7 @@ import {radio,cityHub,schedule,position} from './hub.js'
 import {bindCamera} from './camera.js'
 import {carry,studio} from './studio.js'
 import {allowed,arrived,myLook,onChange,online,start,state} from './online.js'
+import {residentUI} from './resident-ui.js'
 const $=id=>document.getElementById(id)
 const paths={
  avatar:'M8 3H6L1 7 4 11 6 10V21H18V10L20 11 23 7 18 3H16C16 8 8 8 8 3Z',
@@ -38,7 +39,7 @@ const paths={
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 for(const id of ['view','walk','tour','home','avatar'])$(id).innerHTML=icon(id)+$(id).textContent
 let timeout
-function notify(s){$('note').textContent=s;clearTimeout(timeout);timeout=setTimeout(()=>$('note').textContent='',3200)}
+function notify(s,ms=3200){$('note').textContent=s;clearTimeout(timeout);timeout=setTimeout(()=>$('note').textContent='',ms)}
 async function main(){
  await document.fonts.load('700 20px Welum')
  const renderer=trackRenderer(new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'}))
@@ -339,7 +340,7 @@ async function main(){
   })
  }
  let beforeMap
- const homes=residences({panel,camera,focus:target=>{
+ const homes=residences({panel,camera,notify,full:()=>warga.full(),focus:target=>{
   if(!beforeMap)beforeMap={mode,goal:{...goal},cam:{...cam},follow}
   setMode('view')
   goal={...target};cam={...target}
@@ -360,8 +361,7 @@ async function main(){
   cam={...goal};renderer.shadowMap.needsUpdate=true
   notify(person.address)
  }})
- const updateCity=cityHub({city,panel,notify,coordinates:()=>[cam.x,cam.z],arrive:n=>{pop+=n;refreshPop();return pop},
- travel:i=>{
+ const travel=i=>{
  if(player.riding)return
  waiting=null
  const [name,,x,z,sx,sz,width]=city.areas[i]
@@ -376,7 +376,8 @@ async function main(){
  if(i===2)goal={...home(),x:9.12,z:-7.5,yaw:-.22,pitch:.405,w:Math.max(10,innerWidth/innerHeight*11.7)}
  }
  cam={...goal};notify(name+' · '+city.name)
- }})
+ }
+ const updateCity=cityHub({city,panel,notify,travel,coordinates:()=>[cam.x,cam.z],arrive:n=>{pop+=n;refreshPop();return pop}})
  if(online){
   const point=new T.Vector3()
   const seen=p=>{const {x,y}=point.copy(p.g.position).project(camera);return Math.abs(x)<1.05&&Math.abs(y)<1.05}
@@ -446,7 +447,11 @@ async function main(){
  $('close').onclick=()=>popup.close()
  popup.onclick=e=>{if(e.target===popup)popup.close()}
  $('help').onclick=()=>panel('<small>REPUBLIK WELUM</small><h2>Keliling Welakarta</h2><p><b>Welakarta</b> membuka peta. Pilih wilayah untuk memindahkan kamera. Dalam mode Jalan, avatarmu ikut pindah.</p><p><b>Kota</b> · Tahan klik kiri dan seret untuk menggeser kamera. Tahan klik kanan dan seret untuk memutar dan memiringkan kamera. Gunakan roda mouse untuk zoom. Di layar sentuh, seret untuk memutar dan cubit untuk zoom.</p><p><b>Jalan</b> · Gunakan WASD, tombol panah atau joystick. Di desktop, tahan Shift sambil bergerak untuk berlari. Setelah kamera digeser, gerakkan avatar untuk mengikutinya lagi. Tekan Enter atau Chat untuk menulis pesan. Hanya warga dalam jarak 8 satuan yang bisa membacanya. Kumpulkan enam cap. Dua perlintasan rel berada di utara Tugu dan di jalan menuju bandara.</p><p><b>Tur</b> · Kamera mengunjungi setiap lokasi. Ketuk jam untuk mengganti cahaya.</p><p>Pilih Bus 01 untuk naik dari halte dan memilih tempat turun. Ada delapan kursi penumpang. Tekan nomor kursi untuk pindah ke kursi kosong. Tekan putar di Welum FM untuk mendengarkan musik dan Dimas. Tombol ••• membuka daftar lagu dan debug penyiar. Ketuk hitung mundur untuk jadwal kereta dan pesawat. Berita memuat kabar kota dan kedatangan terbaru.</p><p>Ketuk jumlah penduduk lalu Tokoh Welum untuk menyapa lima tokoh kota.'+(online?'':' Ketuk jumlah penduduk untuk memilih warga, lalu Avatar untuk mengedit tampilannya. Data warga, berita dan perjalanan adalah simulasi lokal yang direset saat halaman dimuat ulang.')+'</p>')
- function refreshPop(){$('people').innerHTML=icon('people')+pop;if($('citizenCount')){$('citizenCount').textContent=pop;if(!online)$('passiveCount').textContent=pop-folks.length}}
+ function refreshPop(){
+  const shown=online&&Number.isInteger(pop)?pop.toLocaleString('id-ID'):pop
+  $('people').innerHTML=icon('people')+(online?'<span class="num">'+shown+'</span>':shown)
+  if($('citizenCount')){$('citizenCount').textContent=shown;if(!online)$('passiveCount').textContent=pop-folks.length}
+ }
  refreshPop()
  function meet(p){
   if(player.riding)return
@@ -473,7 +478,7 @@ async function main(){
   }
  }
  $('people').onclick=()=>{
- if(online){residentBook();return}
+ if(online){warga.book();return}
  panel('<small>SIMULASI LOKAL</small><h2>Buku warga</h2><p><span id="citizenCount">'+pop+'</span> penduduk · '+folks.length+' avatar aktif<br><span id="passiveCount">'+(pop-folks.length)+'</span> warga pasif tanpa avatar</p><button id="figures">★ &nbsp; Tokoh Welum &nbsp; ›</button><input id="filter" placeholder="Cari avatar warga…" aria-label="Cari avatar warga"><div id="names"></div>')
  $('figures').onclick=directory
  const list=()=>{
@@ -487,16 +492,18 @@ async function main(){
  if(!$('names').children.length)$('names').textContent='Avatar tidak ditemukan.'
  };$('filter').oninput=list;list()
  }
- // Online: who is walking in the city now. Nobody can be taken over.
- function residentBook(){
-  panel('<small>WELAKARTA</small><h2>Buku warga</h2><p><span id="citizenCount">'+pop+'</span> penduduk</p><button id="figures">★ &nbsp; Tokoh Welum &nbsp; ›</button><div id="names"></div>')
-  $('figures').onclick=directory
-  for(const p of folks.filter(p=>p.ktw)){
-   const b=document.createElement('button'),card=document.createElement('span')
-   b.disabled=true;card.textContent=p.ktw;b.append(p.name,card)
-   $('names').append(b)
-  }
- }
+ const crowded=()=>homes.map.active||player.riding||!$('figureCard').hidden
+ const warga=online?residentUI({panel,notify,camera,directory,player:()=>player,walking:()=>mode==='walk',busy:crowded,homes:()=>homes,
+  // The welcome sign stands between the station and the airport, so it greets both.
+  arrival:()=>{
+   setMode('view')
+   const wide=Math.max(25,14*innerWidth/innerHeight)
+   // The sheet lies under the sign on an upright phone and to its left everywhere else.
+   goal={...home(),...(innerWidth<881&&innerHeight>560?{x:7,z:-11,w:15}:{x:5.8+192*wide/innerWidth,z:-8,w:wide}),yaw:PI-.2,pitch:.55}
+   cam={...goal}
+  },
+  walk:type=>{setMode('walk');travel(type==='plane'?3:1)}
+ }):null
  window.onkeydown=e=>{
  if(homes.map.active){
   if(e.key==='Escape'&&!popup.open)homes.map.stop()
@@ -602,14 +609,15 @@ async function main(){
  control(dt)
  camera.updateMatrixWorld()
  homes.map.update()
- arrows(homes.home,homes.map.active||player.riding||!$('figureCard').hidden,cam.w)
- figures.update(dt,cam.w,homes.map.active||player.riding||!$('figureCard').hidden)
+ arrows(homes.home,crowded(),cam.w)
+ figures.update(dt,cam.w,crowded())
+ warga?.labels(crowded(),cam.w)
  world.updateMatrixWorld();sync();renderer.render(world,camera)
  drawHost()
  chat.update(dt)
  if(!ticks++){
   $('wait').remove()
-  if(online&&!state.city)notify('Data kota belum bisa dimuat. Kamu tetap bisa melihat-lihat.')
+  if(online&&!state.city)notify('Data kota belum bisa dimuat. Kamu tetap bisa melihat-lihat dulu.',9000)
  }
  requestAnimationFrame(frame)
  }
