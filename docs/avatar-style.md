@@ -20,12 +20,18 @@ give the principle, the numbers are ours. Units are world units; the head is 0.7
 - **One line weight (0.017) for mouth and lids**, one heavier (0.022) for brows. Brows take the hair
   colour darkened towards ink. [KayKit]
 - **The mouth is small**, at most 0.12 wide, and the nose is one small nub. [Baby]
-- **Blush is one flat ellipse**, a little redder than the skin. A beard is one solid mask. [Reze]
+- **Blush is one flat ellipse**, a little redder than the skin. [Reze]
+- **A beard is one carved volume in the hair colour, a step darker.** It runs from sideburn to
+  sideburn, stands off the jaw, follows each face shape, and its upper edge dips under the mouth so
+  the mouth stays readable. A moustache is one painted shape. [KayKit][Beard]
 
 ## Hair and cloth
 
-- **Hair is one shell with a thick cut edge, plus a few large locks**: fringe, sides, back. Curls are
-  a few broad facets, not many small balls. [Kenney][Marelli]
+- **Hair is one shell with a thick cut edge, plus a few large locks**: fringe, sides, back. [Kenney][Marelli]
+- **Curls are broad rounded lobes over that shell**, laid in staggered rows, five to nine in sight from
+  any side. A lobe is smooth inside; the only lines are the valleys between lobes. The bumpy outline
+  tells the curl. Loose curls run from a parting to a round end; an afro is one large volume with a
+  clear hairline. [Vivini][Toy][Curls][Afro]
 - **An edge is either a clear crease or invisible.** Turns over 38 degrees stay hard, softer ones are
   smoothed. In-between shading is what looked melted. [KayKit]
 - **Sleeves run flush from under the collar.** The shoulder is a slope, never a ball. [Beatty]
@@ -61,7 +67,7 @@ Character comes from what people wear every day, not from costume. [Mojiken][Cit
 
 ## Never
 
-Gradients on a face · spheres for hair, hands or shoulders · a detail that does not touch its
+Gradients on a face · small balls or loose facets for curls · spheres for hands or shoulders · a detail that does not touch its
 surface · a new line weight · a head or joint that changes with the body · a copy of another game's
 character · a change to the order of options in `wardrobe.js`.
 
@@ -72,6 +78,11 @@ character · a change to the order of options in `wardrobe.js`.
 [Kenney]: https://kenney.nl/assets/mini-characters
 [KayKit]: https://kaylousberg.itch.io/kaykit-adventurers
 [Marelli]: https://matteomarelli.itch.io/character-modelling
+[Vivini]: https://80.lv/articles/artist-shares-the-process-of-creating-curly-hair-in-low-poly-style
+[Toy]: https://www.firestartoys.com/products/leyilebrick-minifigure-hair-short-afro.html
+[Curls]: https://mymodernmet.com/how-to-draw-hair
+[Afro]: https://easydrawingguides.com/how-to-draw-afro-hair/
+[Beard]: https://www.creativebloq.com/character-design/great-looking-beards-111517921
 [Clip]: https://www.clipstudio.net/how-to-draw/archives/155423
 [Pixune]: https://pixune.com/blog/chibi-art-style/
 [Baby]: https://www.cceb.upenn.edu/csa/assets/user-content/documents/BabySchemainInfantFacesInducesCutenessPerceptionandMotivationforCaretakinginAdults.pdf
