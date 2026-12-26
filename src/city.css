@@ -304,7 +304,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 #slot.me img{width:32px;height:32px}
 #slot.me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #slot svg{width:20px;height:20px}
-#slot .num{width:60px}
+#slot .num{min-width:60px}
 .sheetOpen:has(#sheet.tiket) #slot{visibility:hidden}
 .riding #slot,.findingHome :is(#slot,#sheet,#walkerNames){display:none!important}
 .arriving :is(#area,#arrival,.top,footer,#busMenu,#tools,#radio,#stick,#note,#chatToggle,#nearChat,#slot,#djGreeting,#walkerNames,.figureTag,.entrance,.nameTag){display:none!important}
@@ -371,7 +371,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 .rw .tkData dd{font-weight:600;font-size:17px;overflow-wrap:anywhere}
 .rw .stub{padding:16px 18px 18px;border-top:3px dotted #b9a981}
 .rw .count{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-weight:600}
-.rw .count .num{width:122px;text-align:right;font-size:30px;line-height:1.1;font-weight:700}
+.rw .count .num{min-width:122px;text-align:right;font-size:30px;line-height:1.1;font-weight:700}
 .rw .stub p{margin-top:8px!important;min-height:41px}
 
 .rw .ktw{position:relative;overflow:hidden;border-radius:16px;border:2px solid var(--border);background:#c9ebd3;padding:14px 16px 16px;box-shadow:0 3px 0 var(--border)}
@@ -402,7 +402,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 .rw .message{min-height:61px}
 .rw .copyRow{display:grid;grid-template-columns:1fr 48px;gap:8px}
 
-.rw .field{display:grid;gap:12px}
+.rw .field{display:grid;gap:16px}
 #content .rw .field label{font-weight:600}
 .rw :is(input,select){font:inherit;font-size:16px;color:inherit;width:100%;min-width:0;min-height:48px;padding:0 12px;background-color:#faefd8;border:2px solid transparent;border-radius:12px;user-select:text;caret-color:var(--mint)}
 .rw :is(input,select):focus-visible{outline:3px solid #ed772e;outline-offset:2px}

@@ -200,9 +200,9 @@
 .fakta dd { font-weight: 600; }
 
 /* ---------- Fields: one family ---------- */
-.f { display: grid; gap: 12px; }
+.f { display: grid; gap: 16px; }
 .f > label, .f > legend, .f > .lbl { font-weight: 600; padding: 0; }
-.f > legend { margin-bottom: 12px; }
+.f > legend { margin-bottom: 16px; }
 [data-proto-frame] .g :is(input:not([type=checkbox]), select) { font: inherit; font-size: 16px; color: inherit; width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; background: var(--well); border: 2px solid transparent; border-radius: 12px; user-select: text; caret-color: var(--mint); }
 [data-proto-frame] .g input::placeholder { color: #5f6f61; opacity: 1; }
 [data-proto-frame] .g select:not([multiple]) { appearance: none; padding-right: 34px; background: var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23133f43' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 10px center / 18px no-repeat; }
