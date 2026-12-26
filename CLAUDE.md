@@ -1,9 +1,10 @@
 # CLAUDE.md — Republik Welum
 
 Web city-simulation game: followers of the project's Instagram account become residents of
-Welakarta. Three.js 0.180 + esbuild, Node 24, no framework. Today a single-browser prototype; the
-live version is specified in `docs/superpowers/specs/`. Read `docs/architecture.md` before touching
-`src/`; `docs/KONTEKS-WELUM.md` (Bahasa Indonesia) is the other contributor's running context file.
+Welakarta. Three.js 0.180 + esbuild, Node 24, no framework. Online: a Cloudflare Worker + D1
+(`server/`, rules shared in `shared/`); offline: one HTML file. Read `docs/architecture.md` before
+touching `src/` or `server/`; `docs/KONTEKS-WELUM.md` (Bahasa Indonesia) is the other contributor's
+running context file.
 
 ## Commands (always from the repo root)
 
@@ -15,6 +16,12 @@ node scripts/check/check.mjs          # city, traffic, camera, arrivals, bus sea
 node scripts/check/check-economy.mjs  # wallet and work-session rules
 node scripts/check/welum-pilot.mjs    # arrival-queue model
 node scripts/preview/<name>.cjs       # drives the built game in system Chrome, saves to docs/screenshots/
+npm run db:local                      # migrate the local D1; first copy server/.dev.vars.example to .dev.vars
+npm run dev                           # build dist/ + wrangler dev; use http://localhost:8787
+npm run build:web                     # dist/ only
+npx vitest run --config server/vitest.config.js server/test/<file>   # server tests, by file
+node scripts/check/check-online.cjs   # whole live product (own server; PORT)
+node scripts/check/check-ads.cjs      # ad counts, about 5 minutes (own server; PORT)
 ```
 
 Every script resolves paths from the repo root. Running one from inside `scripts/` breaks it.
@@ -39,3 +46,9 @@ Every script resolves paths from the repo root. Running one from inside `scripts
   Indonesian docs in `docs/` belong to the other contributor: fix paths, do not reword.
 - **`docs/screenshots/` is generated output.** Delete nothing there; re-run the preview script instead.
 - **A source read from the internet gets a row in `docs/research/`** (contract in its README).
+- **In `server/src` only `index.js` calls `Date.now()`**; everywhere else, and in `shared/`, time
+  comes in as `ctx.now` or `now`.
+- **D1 has no interactive transactions**: writes that must agree go in one `batch()`.
+- **No Instagram username is stored** (nor photo or follow status).
+- **The offline single-file build makes zero requests.**
+- **Slot ids in `shared/slots.js` are append-only**: placements and ad events refer to them.

@@ -10,39 +10,43 @@ warteg, a bus line and a radio station that never goes off air. A resident walks
 home and furnishes it, dresses an avatar, works four short daily jobs for credits, sits and chats in
 a café, and rides Bus 01.
 
-Today it is a playable prototype that runs entirely in one browser. Nothing is shared between
-players yet: there is no server, no account and no link to a social account. The next stage, written
-up in [`docs/superpowers/specs/`](docs/superpowers/specs/), turns it into a live city that a person
-enters by following the project's Instagram account, and that brands can advertise in.
+The game runs two ways from one source. **Online**, a Cloudflare Worker with a D1 database serves it
+as a live city: a person enters by following the project's Instagram account and sending it a DM, and
+brands can advertise in it, labelled and measured. **Offline**, it is a single HTML file that keeps
+everything in one browser and makes no request. Publishing the live city is the checklist in
+[`docs/go-live.md`](docs/go-live.md).
 
 All models are built from Three.js geometry in code. There are no model files.
 
 ## Architecture / Workflow
 
-How the prototype is built and run today:
-
 ```
-  ┌────────────────────────┐   ┌──────────────────────────┐
-  │ src/                   │   │ assets/                  │
-  │  index.html  *.css     │   │  audio/  (mp3 + levels)  │
-  │  game.js + 47 modules  │   │  images/ (leader poster) │
-  └───────────┬────────────┘   └────────────┬─────────────┘
-              │                             │
-              └──────────────┬──────────────┘
-                             ▼
-                  ┌─────────────────────┐
-                  │ build.mjs (esbuild) │  bundles the code, inlines the CSS,
-                  │                     │  font, audio and poster as data URLs
-                  └──────────┬──────────┘
-                             ▼
-                  ┌─────────────────────┐      ┌──────────────────────────┐
-                  │ Republik-Welum.html │─────▶│ Browser (WebGL 2)        │
-                  │ one offline file    │      │ state in localStorage,   │
-                  └─────────────────────┘      │ chat between tabs only   │
-                                               └──────────────────────────┘
+  ┌──────────────────────┐   ┌──────────────────┐   ┌──────────────────────────┐
+  │ src/    the game     │   │ shared/  rules   │   │ assets/  audio, images   │
+  └──────────┬───────────┘   └────────┬─────────┘   └────────────┬─────────────┘
+             └────────────────────────┼──────────────────────────┘
+                                      ▼
+                           ┌─────────────────────┐
+                           │ build.mjs (esbuild) │
+                           └──────────┬──────────┘
+                    ┌─────────────────┴──────────────────┐
+                    ▼ (default)                          ▼ (--web, plus server/pages)
+         ┌─────────────────────┐              ┌─────────────────────┐
+         │ Republik-Welum.html │              │ dist/               │
+         │ one offline file    │              └──────────┬──────────┘
+         └─────────────────────┘                         ▼
+  ┌───────────────────┐   webhook,           ┌───────────────────────┐
+  │ Instagram DM      │◀─ replies ──────────▶│ Cloudflare Worker     │
+  └───────────────────┘                      │ server/src, minute    │
+  ┌───────────────────┐   pages, game,       │ cron                  │
+  │ Browser (WebGL 2) │◀─ /api ─────────────▶└───────────┬───────────┘
+  └───────────────────┘                                  ▼
+                                                  ┌─────────────┐
+                                                  │ D1 (SQLite) │
+                                                  └─────────────┘
 ```
 
-The resident journey the project is working towards:
+The resident journey:
 
 ```
   ┌──────────┐   ┌───────────────┐   ┌──────────────┐   ┌────────────────┐   ┌──────────────┐
@@ -58,10 +62,18 @@ Needs Node.js 24 and a browser with WebGL 2.
 
 ```bash
 npm install
-npm start            # builds, then serves http://127.0.0.1:5186/
+npm start            # offline game: builds, then serves http://127.0.0.1:5186/
 ```
 
 `npm run build` alone writes `Republik-Welum.html`, which also opens straight from disk.
+
+The live city on your own machine, with fake credentials:
+
+```bash
+cp server/.dev.vars.example server/.dev.vars
+npm run db:local
+npm run dev          # open http://localhost:8787, not 127.0.0.1
+```
 
 After a change, run the checks from the repo root:
 
@@ -70,11 +82,14 @@ npm run build
 node scripts/check/check.mjs
 node scripts/check/check-economy.mjs
 node scripts/check/welum-pilot.mjs
+node scripts/check/check-online.cjs    # the live city, visitor to account deletion
 ```
 
 ## Configuration
 
-There are no environment variables.
+The offline game has no settings from the environment. The Worker reads variables from
+`server/wrangler.jsonc` (locally overridden by `server/.dev.vars`) and three secrets; each one is
+listed in [`docs/go-live.md`](docs/go-live.md).
 
 | Setting | Where | Effect |
 |---|---|---|
@@ -86,9 +101,11 @@ There are no environment variables.
 
 ```
 republikwelum/
-├── build.mjs            Bundles everything into Republik-Welum.html; `--serve` starts the local server
+├── build.mjs            Builds Republik-Welum.html, or dist/ with `--web`; `--serve` serves the file
 ├── package.json
 ├── src/                 The game: index.html, four stylesheets and the JavaScript modules
+├── shared/              Rules the game and the Worker both use: queue, names, age, ads, addresses
+├── server/              The Worker (src/), its pages, D1 migrations, tests and settings
 ├── assets/
 │   ├── audio/           Radio music, presenter recordings and their mouth-animation levels
 │   └── images/          Images the build embeds
@@ -96,7 +113,9 @@ republikwelum/
 │   ├── check/           Automated checks, and the standalone queue pilot (welum-pilot.mjs)
 │   └── preview/         Scripts that drive the built game in Chrome and save screenshots
 └── docs/
-    ├── architecture.md  Module map, scenes, stored data, what must move to a server
+    ├── architecture.md  Module map, server, scenes, where data lives
+    ├── go-live.md       The owners' launch checklist
+    ├── prototype/       Flow-canvas prototype of the live-city screens
     ├── BACA-DULU.md     Player guide and feature notes (Bahasa Indonesia)
     ├── KONTEKS-WELUM.md Project context and progress log (Bahasa Indonesia)
     ├── AUDIT-EKONOMI.md Economy and player-experience audit (Bahasa Indonesia)
@@ -109,6 +128,7 @@ republikwelum/
 ## Documentation
 
 - [Architecture](docs/architecture.md): how the code is organised and where data lives.
+- [Go-live checklist](docs/go-live.md): Meta, Cloudflare, the owner's decisions, legal, selling an ad.
 - [Player guide](docs/BACA-DULU.md) and [project context](docs/KONTEKS-WELUM.md), in Bahasa Indonesia.
 - [Economy audit](docs/AUDIT-EKONOMI.md): pay rates, findings and the tests to pass before credits matter.
 - [Specs and plans](docs/superpowers/): what is being built next, and in what order.
