@@ -4,6 +4,12 @@ const ink=0x2a272a
 export const folks=[]
 import {loadLook} from './wardrobe.js'
 import {makeAvatar} from './avatar.js'
+export function turnTowards(g,angle,dt){
+ const delta=angle-g.rotation.y
+ const arc=Math.atan2(sin(delta),cos(delta))
+ const turn=arc*(1-Math.exp(-dt*15))
+ g.rotation.y+=Math.max(-dt*12,Math.min(dt*12,turn))
+}
 export function citizen(name,id,x,z){
  const g=group(world,x,.103,z)
  const p={name,id,g,
@@ -14,10 +20,7 @@ export function citizen(name,id,x,z){
  },
  move(dt,dx,dz){
  const distance=Math.hypot(dx,dz)
- if(distance>1e-6){
- const delta=Math.atan2(dx,dz)-g.rotation.y
- g.rotation.y+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*18))
- }
+ if(distance>1e-6)turnTowards(g,Math.atan2(dx,dz),dt)
  this.model.animate(dt,dt>0?distance/dt:0)
  }}
  p.apply(loadLook(id))

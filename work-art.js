@@ -1,3 +1,4 @@
+import guests from './warteg-guests.json' with {type:'json'}
 const oval=(x,y,rx,ry,c)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'"/>'
 const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
 const svg=(body,view='0 0 120 100')=>'<svg aria-hidden="true" viewBox="'+view+'">'+body+'</svg>'
@@ -21,16 +22,8 @@ const foods=[
 ]
 export const food=i=>svg(foods[i])
 export function guest(i,mood){
- const skin=['#e89558','#ffbf84','#ac5b38','#f2ac76'][i%4],hair=['#442a2e','#422336','#2b272f'][i%3]
- return svg('<path d="M14 143Q15 93 70 93T126 143" fill="'+['#ffad33','#e65443','#46999f','#6156aa'][i%4]+'"/><path d="M47 102L70 128L93 102" fill="#fff5dc"/>'+
- dot(70,57,54,hair)+dot(21,68,11,skin)+dot(119,68,11,skin)+oval(70,66,48,43,skin)+
- (i%2?'<path fill="'+hair+'" d="M19 61Q12 4 70 5T121 63Q94 53 77 27Q66 50 19 61"/>':'<path fill="'+hair+'" d="M20 59Q10 12 67 6T120 61L96 35Q73 51 46 38L21 58"/>')+
- [47,93].map(x=>(mood==='happy'?'<path d="M'+(x-7)+' 70q7 -15 14 0" fill="none" stroke="#402435" stroke-width="4" stroke-linecap="round"/>':oval(x,mood?71:68,5,8,'#312131')+dot(x-1,mood?68:65,2,'white'))+oval(x,82,10,4,'#de7757')).join('')+
- (mood==='happy'?'<path d="M54 80H86Q84 101 70 101Q56 101 54 80" fill="#812c24"/><path d="M60 96Q70 84 80 96Q70 104 60 96" fill="#ff9083"/>':
- mood==='sad'?'<path d="M58 94Q70 79 82 94M35 60L55 53M85 53L105 60" fill="none" stroke="#692e27" stroke-width="4" stroke-linecap="round"/><path d="M101 77Q114 96 102 95T101 77" fill="#8de7ff"/>':
- '<path d="M60 83Q70 95 80 83" fill="none" stroke="#782f23" stroke-width="4" stroke-linecap="round"/>')+
- (i%3===1?'<g stroke="#472f2a" fill="none" stroke-width="3"><circle cx="47" cy="68" r="16"/><circle cx="93" cy="68" r="16"/><path d="M63 66H77"/></g>':'')+
- (i%4===2?'<path d="M17 41Q18 -1 70 2T123 41Z" fill="#198883"/><rect x="14" y="34" width="100" height="12" rx="6" fill="#ffe590"/>':''),'0 0 140 140')
+ const image=guests[i%guests.length][mood==='happy'?1:mood==='sad'?2:0]
+ return svg('<image width="140" height="140" href="'+image+'"/>','0 0 140 140')
 }
 export const rice=svg(repeat(5,i=>'<g transform="rotate('+(i*13-26)+' 60 90)"><path d="M60 92Q36 21 66 13Q83 8 84 41" stroke="#f0bd33" stroke-width="5" fill="none"/>'+repeat(5,j=>oval(77+j*2,17+j*7,5,7,'#ffdb47'))+'</g>')+'<path d="M60 99Q18 87 10 46L55 83L38 35L64 85L108 46L77 98" fill="#619730"/>')
 export const coffee=svg('<path d="M78 43Q120 34 105 60Q100 70 77 67" fill="none" stroke="#fff5dc" stroke-width="10"/><path fill="#fff5dc" d="M14 38H91Q91 90 52 90T14 38"/>'+oval(52,38,39,12,'#ffeecc')+oval(52,38,33,8,'#8c452c')+'<path d="M38 33Q23 24 40 11M61 31Q49 20 62 8" stroke="#fff8dd" stroke-width="5" stroke-linecap="round" fill="none"/>')

@@ -6,6 +6,7 @@ import {groups,options,colors,normalize,saveLook,loadLook,preset} from './wardro
 import {makeAvatar} from './avatar.js'
 const $=id=>document.getElementById(id)
 const swatchNames={skin:['Porselen','Kuning langsat','Madu','Sawo matang','Karamel','Cokelat','Kopi'],tint:['Hitam','Cokelat tua','Kastanye','Keemasan','Abu perak','Burgundi','Biru tua','Ungu'],top:['Kunyit','Toska','Merah','Salem','Krem','Biru','Arang','Ungu','Hijau'],bottom:['Gelap','Denim','Cokelat','Khaki','Zaitun','Mawar','Laut','Putih'],extra:['Merah','Hijau','Emas','Kopi','Biru tua','Krem','Mawar','Langit']}
+swatchNames.iris=['Cokelat','Kopi','Madu','Hijau','Biru','Ungu']
 swatchNames.inner=swatchNames.top
 export function studio(onSave){
  const dialog=$('studio')
@@ -45,7 +46,7 @@ export function studio(onSave){
  renderer.setSize(w,h,false)
  const scale=Math.max(tight?.695:1.44,(tight?.614:.804)*h/w)
  cam.top=scale;cam.bottom=-scale;cam.right=scale*w/h;cam.left=-cam.right
- const y=tight?model.head.parent.position.y+model.head.position.y+.047:1.073
+ const y=tight?model.eyeLevel+.047:1.073
  cam.position.set(0,y+(tight?.18:.88),5);cam.lookAt(0,y,0);cam.updateProjectionMatrix()
  dirty=false
  }
@@ -64,7 +65,8 @@ export function studio(onSave){
   if(store==='salon'&&key==='hair')draft.hat=blocksHat(i)?0:citizen.look.hat
   rebuild()
   if(!store){
-   showFields()
+   const scroll=fields.scrollTop
+   showFields();fields.scrollTop=scroll
    fields.querySelector('[data-value="'+key+'-'+i+'"]')?.focus({preventScroll:true})
    return
   }
@@ -94,15 +96,20 @@ export function studio(onSave){
   fields.append(catalog({renderer,stage,model,draft,citizen,store,key,select}))
   continue
  }
+ if(!store&&draft.ensemble&&['outfit','leg','bottom','inner'].includes(key))continue
  if(key==='inner'&&![1,8,9,13,14,15,19].includes(draft.outfit))continue
+ const rows=key==='hair'?[['Rambut laki-laki',[0,1,5,26,21,3,22,27,28]],['Rambut perempuan',[2,4,23,24,25,7,29]],['Hijab',[6,20]]]:[[null,options[key].slice(1).map((_,i)=>i)]]
+ for(const [title,ids] of rows){
  const row=document.createElement('div')
  row.className='sRow'
  const palette=colors[key],index=draft[key]
- const heading=key==='tint'&&draft.hair===6?'Warna hijab':options[key][0]
+ const heading=title??(key==='tint'&&[6,20].includes(draft.hair)?'Warna hijab':key==='top'&&draft.ensemble?'Warna setelan':options[key][0])
  row.innerHTML='<strong>'+heading+'</strong>'+(palette?'<span>'+swatchNames[key][index]+'</span>':'')
  const values=document.createElement('div');values.className=palette?'palette':'choices'
- for(const [i,name] of options[key].slice(1).entries()){
+ for(const i of ids){
+ const name=options[key][i+1]
  const b=document.createElement('button')
+ if(!name)continue
  const s=palette?swatchNames[key][i]:name
  b.setAttribute('aria-pressed',index===i);b.setAttribute('aria-label',heading+' · '+s);b.title=s
  b.dataset.value=key+'-'+i
@@ -115,6 +122,7 @@ export function studio(onSave){
  values.replaceChildren('Pilih gaya rambut lain untuk memakai topi.');values.className='sHint'
  }
  row.append(values);fields.append(row)
+ }
  }
  }
  function change(k){
@@ -142,7 +150,7 @@ export function studio(onSave){
  $('sZoom').onclick=()=>{tight=!tight;$('sZoom').textContent=tight?'Seluruh tubuh':'Detail wajah';dirty=true}
  $('sRandom').onclick=()=>{
  const p={}
- for(const k of Object.keys(options))p[k]=Math.floor(Math.random()*(options[k].length-1))
+ for(const k of Object.keys(options)){const ids=options[k].slice(1).flatMap((v,i)=>v?[i]:[]);p[k]=ids[Math.floor(Math.random()*ids.length)]}
  draft=normalize(p,citizen.id);yaw=0;rebuild();showFields()
  }
  $('sReset').onclick=()=>{draft=store?{...citizen.look}:preset(citizen.id);yaw=0;rebuild();showFields();if(store)updatePrice()}

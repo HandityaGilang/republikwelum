@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),fs=require('fs'),{buildSync}=require('esb
  .replace(/ control\(dt\)(?!\{)/,' Object.assign(goal,{x:48,z:-46,w:70,yaw:-.04,pitch:.96});cam={...goal};control(dt)')
  .replace('world.updateMatrixWorld();sync();renderer.render(world,camera)','world.updateMatrixWorld();sync();renderer.render(world,camera);window.state=planes[0].phase;window.shot=canvas.toDataURL("image/jpeg",.93)')
  .replaceAll('requestAnimationFrame(frame)','window.tick=frame')
- const js=buildSync({stdin:{contents:source,resolveDir:process.cwd()},define:{RADIO_TRACKS:'[]'},bundle:true,write:false,minify:true}).outputFiles[0].text
+ const js=buildSync({stdin:{contents:source,resolveDir:process.cwd()},define:{CITY_GLB:require('./model-assets.cjs'),RADIO_TRACKS:'[]'},bundle:true,write:false,minify:true}).outputFiles[0].text
  const html=fs.readFileSync('Republik-Welum.html','utf8').split('<script>')[0]
  await page.setContent(html+'<script>'+js.replaceAll('</script','<\\/script')+'</script>')
  await page.waitForFunction(()=>!!window.tick)

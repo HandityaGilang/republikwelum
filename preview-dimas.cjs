@@ -3,6 +3,8 @@ const code=buildSync({stdin:{resolveDir:process.cwd(),contents:`
 import {T} from './engine.js'
 import {radioHost} from './tokoh.js'
 import {opening} from './fm.js'
+import {prepareCitizens} from './citizens.js'
+window.ready=prepareCitizens().then(()=>{
 const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 render.setSize(560,560)
 const camera=new T.OrthographicCamera(-.78,.78,.78,-.78,.1,40)
@@ -21,12 +23,14 @@ window.draw=i=>{
  render.render(scene,camera)
  return render.domElement.toDataURL('image/png').split(',')[1]
 }
-`},bundle:true,write:false}).outputFiles[0].text
+})
+`},define:{CITY_GLB:require('./model-assets.cjs')},bundle:true,write:false}).outputFiles[0].text
 ;(async()=>{
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 try{
  const page=await browser.newPage()
  await page.addScriptTag({content:code})
+ await page.evaluate(()=>window.ready)
  const ff=spawn('ffmpeg',['-loglevel','error','-y','-framerate','30','-f','image2pipe','-i','-','-i','audio/Welum-FM-01.mp3','-t','8','-pix_fmt','yuv420p','-crf','17','-movflags','+faststart','Dimas-FM.mp4'],{stdio:['pipe','ignore','inherit']})
  const done=new Promise(r=>ff.on('close',r))
  for(let i=0;i<240;i++){

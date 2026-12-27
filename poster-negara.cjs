@@ -4,7 +4,9 @@ import {T} from './engine.js'
 import {profiles} from './tokoh.js'
 import {makeAvatar} from './avatar.js'
 import {preset} from './wardrobe.js'
-window.poster=()=>{
+import {prepareCitizens} from './citizens.js'
+window.poster=async()=>{
+ await prepareCitizens()
  const render=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
  render.setSize(1000,1000)
  const camera=new T.OrthographicCamera(-.94,.94,.94,-.94,.1,40)
@@ -64,7 +66,7 @@ window.poster=()=>{
  c.fillStyle=gold;c.fillRect(0,786,1608,14)
  return canvas.toDataURL('image/jpeg',.945).split(',')[1]
 }
-`},bundle:true,write:false}).outputFiles[0].text
+`},define:{CITY_GLB:require('./model-assets.cjs')},bundle:true,write:false}).outputFiles[0].text
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
  try{

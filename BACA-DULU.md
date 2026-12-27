@@ -2,6 +2,12 @@
 
 Buka Republik-Welum.html di browser yang mendukung WebGL 2. Semua model dibangun dari geometri Three.js. File HTML sudah berisi pustaka, font, dan permainan. Tidak ada permintaan jaringan ke layanan eksternal.
 
+## Avatar warga dan tokoh
+
+Model pemain, warga kota, penumpang, barista dan pengendara menggunakan tiga GLB dari Avatar-Lab/models. Jalankan node build.mjs dari Welum untuk menyertakan model di Republik-Welum.html. Jika model atau preset berubah, jalankan node render-warga.cjs sebelum build untuk memperbarui 12 potret pelanggan warteg dan galeri warga.
+
+citizens.js memetakan pilihan lama ke model baru. ID salon 8–19, baju toko 10–21 dan bawahan toko 6–9 tetap disediakan untuk pembelian sementara. Wajah khusus lima tokoh berada di Avatar-Lab/portraits.js dan tidak masuk pilihan pemain. Avatar-Lab/influencers.js digunakan bersama oleh kota dan pratinjau pembanding. Jalankan node check-remodel.cjs setelah build untuk menguji pilihan baru, penyimpanan dan gerak.
+
 ## Sawah Kulon
 
 Dari Griya Kulon, ikuti jalan di antara kavling D2 dan D3 ke selatan, atau pilih Welakarta → Sawah Kulon. Ki Padi berada di persimpangan pematang dekat saung. Tujuh petak padi, dua saluran irigasi dan dua jembatan kayu mengelilingi jalur jalan kaki. Sawah Lor tetap ada di utara. Model berada di `sawah.js`. Jalankan `node preview-sawah.cjs` setelah build untuk [pratinjau sawah](Sawah-Kulon.jpg) dan [Ki Padi](Ki-Padi.jpg).

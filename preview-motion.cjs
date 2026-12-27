@@ -3,6 +3,8 @@ const code=buildSync({stdin:{resolveDir:process.cwd(),contents:`
 import {T,world,batch,sync} from './engine.js'
 import {cityFigures} from './tokoh.js'
 import {box,town,tube} from './engine.js'
+import {prepareCitizens} from './citizens.js'
+window.ready=prepareCitizens().then(()=>{
 const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 render.setSize(1200,480)
 const camera=new T.OrthographicCamera(-4.5,4.5,1.8,-1.8,.1,40)
@@ -30,12 +32,14 @@ window.draw=i=>{
  cast.forEach((p,i)=>ctx.fillText(p.name,600+(i-2)*236,457))
  return frame.toDataURL('image/png').split(',')[1]
 }
-`},bundle:true,write:false}).outputFiles[0].text
+})
+`},define:{CITY_GLB:require('./model-assets.cjs')},bundle:true,write:false}).outputFiles[0].text
 ;(async()=>{
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 try{
  const page=await browser.newPage()
  await page.addScriptTag({content:code})
+ await page.evaluate(()=>window.ready)
  const ff=spawn('ffmpeg',['-loglevel','error','-y','-framerate','30','-f','image2pipe','-i','-','-pix_fmt','yuv420p','-crf','17','-movflags','+faststart','Gerak-Tokoh.mp4'],{stdio:['pipe','ignore','inherit']})
  const done=new Promise(r=>ff.on('close',r))
  for(let i=0;i<240;i++){

@@ -1,3 +1,4 @@
+import models from './model-assets.cjs'
 import {build} from 'esbuild'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -9,7 +10,9 @@ const tracks=fs.readdirSync('audio').filter(f=>/^(Track_\d+|Welum-FM-01|Dimas-Se
  file,src:'data:audio/mpeg;base64,'+fs.readFileSync('audio/'+file).toString('base64')
 }))
 if(!tracks.some(t=>t.file==="Kurang-Siji-2.mp3")||!tracks.some(t=>t.file==='Dimas-Selamat-Datang-1.mp3')||!tracks.some(t=>t.file==='Mikrofonnya-Sudah-Nyala-2.mp3')||!tracks.some(t=>t.file.startsWith('Track_'))||!tracks.some(t=>t.file.startsWith('Welum-FM-')))throw Error('Audio Welum FM tidak lengkap')
-const js=(await build({define:{LEADER_POSTER:JSON.stringify('data:image/jpeg;base64,'+fs.readFileSync('Bapak-Negara-Sejahtera.jpg').toString('base64')),RADIO_TRACKS:JSON.stringify(tracks)},entryPoints:['game.js'],minify:true,bundle:true,format:'iife',write:false})).outputFiles[0].text
+const bundle=await build({metafile:true,define:{CITY_GLB:models,LEADER_POSTER:JSON.stringify('data:image/jpeg;base64,'+fs.readFileSync('Bapak-Negara-Sejahtera.jpg').toString('base64')),RADIO_TRACKS:JSON.stringify(tracks)},entryPoints:['game.js'],minify:true,bundle:true,format:'iife',write:false})
+if(Object.keys(bundle.metafile.inputs).some(path=>path.endsWith('Avatar-Lab/legacy.js')))throw Error('Model lama hanya untuk perbandingan di Avatar Lab')
+const js=bundle.outputFiles[0].text
 const html=read('index.html').replace('/*CSS*/',()=>css).replace('/*GAME*/',()=>js.replaceAll('</script','<\\/script'))+'\n<!--\n'+read('node_modules/three/LICENSE')+'\n'+read(fonts+'LICENSE')+'\n-->'
 fs.writeFileSync('Republik-Welum.html',html)
 console.log('HTML siap',html.length)

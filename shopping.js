@@ -18,11 +18,12 @@ export const stores={
  batik:{name:'Batik Lurik',tabs:{Atasan:['outfit','top','inner','fit'],Bawahan:['leg','bottom']},color:'#995127'},
  aksesori:{name:'Aksesori',tabs:{Kepala:['hat','extra'],Kacamata:['glasses','extra'],Tas:['bag','extra']},color:'#74437b'}
 }
-export function first(key){return options[key].length-1}
+export function first(key){return ({hair:8,outfit:10,leg:6})[key]??options[key].length-1}
 export function exclusive(key,value){return !!stock[key]?.[value-first(key)]}
-export const blocksHat=hair=>[4,6,7,11,12,14,15,17].includes(hair)
+export const blocksHat=hair=>[4,6,7,11,12,14,15,17,20,21,22,23,24,25,27,28,29].includes(hair)
 export function tryLook(look,id,changed){
  const next=normalize(look,id)
+ if(changed==='leg'||changed==='outfit')next.ensemble=0
  for(const key of Object.keys(stock))if(exclusive(key,look[key]))next[key]=look[key]
  if(changed==='hat'&&next.hat&&blocksHat(next.hair))next.hair=0
  if(blocksHat(next.hair))next.hat=0

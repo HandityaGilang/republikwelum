@@ -14,10 +14,10 @@ const {chromium}=require('playwright'),fs=require('fs'),{buildSync}=require('esb
   }
  }
  const {x,z,w,yaw,pitch}=cam`)
- const js=buildSync({stdin:{contents:source,resolveDir:process.cwd()},define:{RADIO_TRACKS:'[]'},bundle:true,write:false,minify:true}).outputFiles[0].text
+ const js=buildSync({stdin:{contents:source,resolveDir:process.cwd()},define:{CITY_GLB:require('./model-assets.cjs'),LEADER_POSTER:'""',RADIO_TRACKS:'[]'},bundle:true,write:false,minify:true}).outputFiles[0].text
  const html=fs.readFileSync('Republik-Welum.html','utf8').split('<script>')[0]
  await p.setContent(html+'<style>body > :not(#map){visibility:hidden!important}</style><script>'+js.replaceAll('</script','<\\/script')+'</script>')
- for(const k of ['Becak','Sepeda']){
+ for(const k of ['Becak','Sepeda','Motor']){
   await p.evaluate(k=>window.focusKind=k,k)
   await p.waitForFunction(k=>window.found===k,k,{timeout:60000})
   for(let j=0;j<3;j++)await p.screenshot({path:k+j+'.jpg',quality:95})

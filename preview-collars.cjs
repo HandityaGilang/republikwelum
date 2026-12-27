@@ -3,6 +3,8 @@ const code=buildSync({stdin:{resolveDir:process.cwd(),contents:`
 import * as T from 'three'
 import {makeAvatar} from './avatar.js'
 import {preset} from './wardrobe.js'
+import {prepareCitizens} from './citizens.js'
+window.ready=prepareCitizens().then(()=>{
 const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 render.setSize(420,500)
 const camera=new T.OrthographicCamera(-.54,.54,1.665,.38,.1,20)
@@ -31,13 +33,15 @@ for(const [i,[id,tweaks,color]] of looks.entries()){
  model.dispose()
 }
 document.body.replaceChildren(cv)
-`},bundle:true,write:false}).outputFiles[0].text
+})
+`},define:{CITY_GLB:require('./model-assets.cjs')},bundle:true,write:false}).outputFiles[0].text
 ;(async()=>{
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 try{
  const page=await browser.newPage({viewport:{width:1260,height:1000}})
  page.on('pageerror',console.error)
  await page.addScriptTag({content:code})
+ await page.evaluate(()=>window.ready)
  await page.locator('canvas').screenshot({path:process.argv.includes('--side')?'Kerah-Samping.jpg':'Kerah-Welum.jpg',quality:96,timeout:5000})
 }finally{await browser.close()}
 })()

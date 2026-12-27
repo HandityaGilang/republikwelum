@@ -1,0 +1,43 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+ try{
+ const p=await browser.newPage({viewport:{width:1200,height:820}})
+ p.setDefaultTimeout(25000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
+ const click=s=>p.locator(s).evaluate(e=>e.click())
+ const tab=t=>p.locator('#sTabs button').getByText(t,{exact:true}).evaluate(e=>e.click())
+ const choose=async id=>{
+  const s='[data-value="'+id+'"]'
+  await click(s)
+  assert.equal(await p.getAttribute(s,'aria-pressed'),'true')
+ }
+ await p.goto(require('node:url').pathToFileURL(require('node:path').resolve('Republik-Welum.html')).href)
+ await p.waitForSelector('#wait',{state:'detached'})
+ await click('#avatar')
+ await tab('Wajah')
+ for(const id of ['eyes-12','iris-3','nose-1','mouth-1','brow-1'])await choose(id)
+ await tab('Tubuh');await choose('body-4')
+ await tab('Rambut');await choose('hair-24')
+ await tab('Aksesori');await choose('bag-0');await choose('ear-1')
+ await tab('Busana');await choose('shoes-2');await choose('leg-10');await choose('ensemble-1');await choose('top-7')
+ await p.waitForTimeout(400)
+ await p.locator('#studio').screenshot({path:'Avatar-Kota.jpg',quality:95})
+ await click('#sSave')
+ await p.reload()
+ await p.waitForSelector('#wait',{state:'detached'})
+ await click('#avatar')
+ await tab('Busana')
+ assert.equal(await p.getAttribute('[data-value="ensemble-1"]','aria-pressed'),'true')
+ await choose('ensemble-0')
+ assert.equal(await p.getAttribute('[data-value="leg-10"]','aria-pressed'),'true')
+ await click('#sCancel')
+ await click('#walk');await p.keyboard.down('Shift');await p.keyboard.down('w')
+ await p.waitForTimeout(800);await p.keyboard.up('w');await p.keyboard.up('Shift')
+ await p.screenshot({path:'Jalan-Baru.jpg',quality:95})
+ assert.deepEqual(errors,[])
+ console.log('Remodel, dress, long skirt, reload and run OK')
+ }finally{await browser.close()}
+})()

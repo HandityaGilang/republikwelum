@@ -1,3 +1,5 @@
+import {salonScene} from './salon-scene.js'
+import {prepareCitizens} from './citizens.js'
 import {jobBoard,shift} from './work.js'
 import {cafes} from './cafe-sites.js'
 import {cafe} from './cafe.js'
@@ -18,7 +20,7 @@ import {residences,myHome} from './residences.js'
 import {T,world,lit,glass,batch,sync,open,PI,sin,cos} from './engine.js'
 import {landscape} from './town.js'
 import {traffic} from './traffic.js'
-import {spawnPoint,residents,transport,folks,wander} from './life.js'
+import {spawnPoint,residents,transport,folks,wander,turnTowards} from './life.js'
 import {cities} from './welakarta.js'
 import {radio,cityHub,schedule,position} from './hub.js'
 import {bindCamera} from './camera.js'
@@ -70,11 +72,13 @@ async function main(){
   rider.animate(dt,progress>0&&progress<1?1.44/2.65:0)
  }
  residents()
+ const styleHair=salonScene()
  const figures=cityFigures(camera)
  batch()
  const canvas=renderer.domElement, clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
  const home=()=>({x:-33,z:6.85,pitch:.61,yaw:-.34,w:Math.min(33,24*innerWidth/innerHeight+3)})
  let goal=home(),cam=home(),mode='view',player=folks[0],ticks=0,run=0,clock=0,elapsed=0,pop=86,drag=null,nextLight=70
+ let vx=0,vz=0
  let keys={},joy=[0,0],visited=new Set(),spawnPitch=null
  const chat=localChat(folks,camera,()=>player,()=>mode==='walk',()=>{
   if(mode!=='walk')setMode('walk')
@@ -141,6 +145,7 @@ async function main(){
  let waiting=null,exitAt=null,fullAt=null
  let follow=true
  function setMode(m){
+ vx=vz=0
  $('figureCard').hidden=true
  waiting=null
  follow=true
@@ -471,13 +476,18 @@ async function main(){
  if(keys.e)goal.yaw-=dt
  if(mode==='view'){goal.x+=dx*dt*8;goal.z+=dz*dt*8}
  if(player.riding){
+  vx=vz=0
   riders.update(player,dt,goal)
   goal.x=bus.g.position.x;goal.z=bus.g.position.z
  }else if(mode==='walk'){
  player.visited=visited
  const pos=player.g.position,oldX=pos.x,oldZ=pos.z
- const step=dt*3.3*(keys.shift?1.65:1)
- let x=pos.x+step*dx,z=pos.z+step*dz
+ const speed=3.3*(keys.shift?1.65:1)
+ const response=dx||dz?19:32
+ vx=T.MathUtils.damp(vx,speed*dx,response,dt)
+ vz=T.MathUtils.damp(vz,speed*dz,response,dt)
+ if(Math.hypot(vx,vz)<.02||waiting||popup.open)vx=vz=0
+ let x=pos.x+vx*dt,z=pos.z+vz*dt
  if(Math.abs(dx)+Math.abs(dz)>.04){player.manual=true;follow=true;waiting=null}
  if(waiting&&approach.length){
   const [tx,tz]=approach.at(-1)
@@ -486,11 +496,11 @@ async function main(){
   if(t===1)approach.pop()
  }
  const clear=(a,b)=>open(a,b)&&(Math.abs(b+5.66)>1.5||a>train.position.x+4||a<train.position.x-31.8)
- if(clear(x,pos.z))pos.x=x
- if(clear(pos.x,z))pos.z=z
+ if(clear(x,pos.z))pos.x=x;else vx=0
+ if(clear(pos.x,z))pos.z=z;else vz=0
  pos.y=haltes.some(s=>s.dir<0&&Math.abs(pos.x-s.x)<2.75&&Math.abs(pos.z-12.9)<.92)?.27:.103
  player.move(dt,pos.x-oldX,pos.z-oldZ)
- if(waiting&&!approach.length)player.g.rotation.y=waiting.dir>0?0:PI
+ if(waiting&&!approach.length)turnTowards(player.g,waiting.dir>0?0:PI,dt)
  if(follow){goal.x=pos.x;goal.z=pos.z}
  const idx=stops.findIndex(([x,z])=>Math.hypot(pos.x-x,pos.z-z)<1.9)
  if(idx>=0&&!visited.has(idx)){visited.add(idx);notify(visited.size===stops.length?'Lengkap! Kamu resmi jadi Anak Welum.':'Cap baru · '+stops[idx][2])}
@@ -550,6 +560,7 @@ async function main(){
  camera.updateMatrixWorld()
  homes.map.update()
  arrows(homes.home,homes.map.active||player.riding||!$('figureCard').hidden,cam.w)
+ styleHair(dt,elapsed)
  figures.update(dt,cam.w,homes.map.active||player.riding||!$('figureCard').hidden)
  world.updateMatrixWorld();sync();renderer.render(world,camera)
  drawHost()
@@ -559,4 +570,4 @@ async function main(){
  }
  requestAnimationFrame(frame)
 }
-(location.hash==='#kerja'&&readSession()?.work?shift():location.hash==='#kafe'&&readSession()?.cafe?cafe():location.hash==='#hunian'?interior():main()).catch(e=>{const status=$('wait')||$('roomTitle');if(status)status.textContent='Kota belum bisa dibuka. Aktifkan WebGL 2 di browser. '+e.message;console.error(e)})
+(location.hash==='#kerja'&&readSession()?.work?shift():prepareCitizens().then(()=>location.hash==='#kafe'&&readSession()?.cafe?cafe():location.hash==='#hunian'?interior():main())).catch(e=>{const status=$('wait')||$('roomTitle');if(status)status.textContent='Kota belum bisa dibuka. Aktifkan WebGL 2 di browser. '+e.message;console.error(e)})

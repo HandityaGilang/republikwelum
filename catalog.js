@@ -31,8 +31,8 @@ export function catalog({renderer,stage,model,draft,citizen,store,key,select}){
   stage.add(sample.root)
   sample.root.rotation.y=key==='bag'&&id===6?2.62:key==='hair'?[8,12,15,16,17].includes(id)?.89:.34:-.19
   sample.animate(.01,0,true)
-  const waist=sample.head.parent.position.y
-  const y=isHead?waist+sample.head.position.y+(key==='hat'?.176:.06):key==='leg'?waist*.66:waist+.241
+  const waist=sample.hipHeight+.19
+  const y=isHead?sample.eyeLevel+(key==='hat'?.176:.06):key==='leg'?waist*.66:waist+.241
   const half=isHead?.618:key==='leg'?.476:.526
   cam.top=half;cam.bottom=-half;cam.right=half*1.5;cam.left=-half*1.5
   cam.position.set(0,y+.46,5);cam.lookAt(0,y,0);cam.updateProjectionMatrix()

@@ -4,6 +4,8 @@ const code=buildSync({stdin:{resolveDir:process.cwd(),contents:`
 import * as T from 'three'
 import {makeAvatar} from './avatar.js'
 import {preset} from './wardrobe.js'
+import {prepareCitizens} from './citizens.js'
+window.ready=prepareCitizens().then(()=>{
 const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 render.setSize(320,384)
 const camera=new T.OrthographicCamera(-.98,.98,2.222,-.111,.1,20)
@@ -37,12 +39,14 @@ window.frame=i=>{
  }
  return cv.toDataURL().split(',')[1]
 }
-`},bundle:true,write:false}).outputFiles[0].text
+})
+`},define:{CITY_GLB:require('./model-assets.cjs')},bundle:true,write:false}).outputFiles[0].text
 ;(async()=>{
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 try{
  const page=await browser.newPage()
  await page.addScriptTag({content:code})
+ await page.evaluate(()=>window.ready)
  const ff=spawn('ffmpeg',['-loglevel','error','-y','-framerate','30','-f','image2pipe','-i','-','-pix_fmt','yuv420p','-crf','17','-movflags','+faststart','Fashion-Welum.mp4'],{stdio:['pipe','ignore','inherit']})
  const done=new Promise(r=>ff.on('close',r))
  for(let i=0;i<180;i++){

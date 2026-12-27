@@ -1,3 +1,4 @@
+import {turnTowards} from './life.js'
 import {jobBoard} from './work.js'
 import {T,world,batch,sync} from './engine.js'
 import {readSession,changeScene,trackRenderer} from './scenes.js'
@@ -19,7 +20,7 @@ function person(look){
  return {g,model,look}
 }
 function hold(p,index){
- if(p.drink===index&&p.cup?.parent===p.model.handArm)return
+ if(p.drink===index&&p.cup?.parent===p.model.bone('Elbow_L'))return
  p.drink=index
  if(p.cup){
   p.cup.removeFromParent()
@@ -28,8 +29,8 @@ function hold(p,index){
  }
  if(!drinks[index])return
  const cup=p.cup=new T.Group()
- p.model.handArm.add(cup)
- cup.position.set(-.04,-p.model.armLength-.097,.014)
+ p.model.bone('Elbow_L').add(cup)
+ cup.position.set(.036,-.28,.035)
  for(const [r,h,y,c] of [[.112,.278,.05,drinks[index][1]],[.118,.04,.2,0xfff4cf],[.113,.073,.061,0xffedcf],[.014,.12,.279,0x285548]]){
   const o=new T.Mesh(new T.CylinderGeometry(r,r*(h>.2?.78:1),h,14),new T.MeshLambertMaterial({color:c}))
   o.position.y=y;cup.add(o)
@@ -40,8 +41,10 @@ function carry(p){
  const t=Math.max(0,Math.min(1,1-(p.until-performance.now())/1500))
  const sip=Math.sin(Math.PI*t)**2
  const arm=p.model.handArm
- arm.rotation.set(-1.18-.52*sip,0,.27-.72*sip)
- p.cup.quaternion.copy(arm.quaternion).invert()
+ const elbow=p.model.bone('Elbow_L')
+ arm.rotation.set(-.74-.48*sip,0,-.12-.28*sip)
+ elbow.rotation.set(-.94-.64*sip,0,-.26-.2*sip)
+ p.cup.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert()
  p.cup.rotateX(-sip*.31)
  p.model.head.rotation.x+=.23*sip
 }
@@ -224,14 +227,13 @@ export async function cafe(){
   let dx=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),dz=pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')
   if($('popup').open||document.activeElement===$('chatInput')){keys.clear();dx=dz=0}
   const speed=dt*(keys.has('ShiftLeft')?6:4)
-  let moving=false
+  const oldX=pos.x,oldZ=pos.z
   if(dx||dz){
    leaveSeat();path=[];after=null
    const f=speed/Math.hypot(dx,dz)
    ;[dx,dz]=[f*(dx*Math.cos(yaw)+dz*Math.sin(yaw)),f*(dz*Math.cos(yaw)-dx*Math.sin(yaw))]
    if(free(pos.x+dx,pos.z))pos.x+=dx
    if(free(pos.x,pos.z+dz))pos.z+=dz
-   moving=true
   }else if(path.length){
    let left=speed
    while(path.length&&left>0){
@@ -240,10 +242,10 @@ export async function cafe(){
     if(d<=left){pos.x=x;pos.z=z;path.pop();left-=d}
     else{pos.x+=dx*left/d;pos.z+=dz*left/d;left=0}
    }
-   moving=true
   }else if(after){const action=after;after=null;action()}
-  if(moving)me.g.rotation.y=Math.atan2(dx,dz)
-  me.model.animate(dt,moving?3.6:0);carry(me)
+  const distance=Math.hypot(pos.x-oldX,pos.z-oldZ)
+  if(distance>1e-6)turnTowards(me.g,Math.atan2(pos.x-oldX,pos.z-oldZ),dt)
+  me.model.animate(dt,dt>0?distance/dt:0);carry(me)
   barista.model.animate(dt,0)
   barista.g.rotation.y=.21*Math.sin(tick.elapsedTime*1.4)
   barista.model.handArm.rotation.x=-.9+.28*Math.sin(tick.elapsedTime*3)

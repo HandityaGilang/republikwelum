@@ -2,10 +2,29 @@ import {makeAvatar} from './avatar.js'
 import {preset,sets} from './wardrobe.js'
 import assert from 'node:assert/strict'
 globalThis.document={createElement:()=>({getContext:()=>new Proxy({createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})})})}
+import models from './model-assets.cjs'
+import {prepareCitizens} from './citizens.js'
+globalThis.CITY_GLB=JSON.parse(models)
+globalThis.self=globalThis
+await prepareCitizens()
+// Include several loop boundaries, changes of pace and the return to idle.
+for(const fps of [30,60,120]){
+ const walker=makeAvatar(preset(2))
+ for(const speed of [0,1.2,3.3,5.445,3.3,0]){
+  for(let i=0;i<fps*2;i++){
+   const foot=walker.bone('Thigh_L')
+   const before=foot.quaternion.clone()
+   walker.animate(1/fps,speed)
+   assert(before.angleTo(foot.quaternion)<30/fps,'Langkah meloncat pada '+fps+' fps')
+  }
+ }
+ walker.dispose()
+}
 function measure(looks){
  const total={avatars:looks.length,triangles:0,geometryBytes:0,meshes:0,facePixels:0}
  for(const look of looks){
   const model=makeAvatar(look)
+  assert(model.bone('Head')?.isBone && model.body.getObjectByProperty('isSkinnedMesh',true),'NPC tanpa model Avatar Lab')
   for(const speed of [0,.8,1.5,3.3,0]){
    model.animate(1/30,speed)
    model.root.updateMatrixWorld()

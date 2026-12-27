@@ -1,0 +1,19 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tokoh Welum · Avatar Lab</title>
+<style>
+@font-face{font-family:Welum;src:url(data:font/woff2;base64,FONTDATA)}
+*{box-sizing:border-box}
+body{margin:0;background:#f6ead4;color:#174940;font:17px Welum,sans-serif;text-align:center;display:flex;flex-direction:column;height:100dvh}
+header,nav,footer{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;padding:12px}
+header{background:#174940;color:#fff7de;justify-content:space-between;padding:16px 4vw}header span{color:#ffce69}
+button{color:inherit;border:0;cursor:pointer;font:inherit;background:#e8d7b8;border-radius:14px;padding:10px 15px}
+button:hover{background:#ffce69}button[aria-pressed=true]{color:white;background:#174940}
+h1{margin:6px 0 0;font-size:32px}small{font-size:16px;color:#735738}
+main{position:relative;flex:1;min-height:0;touch-action:none;cursor:grab}
+canvas{position:absolute;inset:0}section{display:flex;justify-content:space-around;max-width:100%;margin:auto}
+footer{padding-bottom:20px}
+@media(max-width:650px){button{padding:7px;font-size:14px}header{font-size:15px}h1{font-size:26px}}
+</style>
+<header>Republik Welum <span>Avatar Lab · Tokoh kota</span></header>
+<nav></nav><h1></h1><small></small><main></main><section><div>Model lama</div><div>Model baru</div></section>
+<footer><button id="face" aria-pressed="false">Wajah</button><button id="front">Depan</button><button id="side">Samping</button><button id="back">Belakang</button><button id="spin">Putar 360°</button><button id="pause">Jeda</button></footer>

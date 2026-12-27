@@ -51,6 +51,7 @@ function greet(arms,t,h,body,quick){
  }
 }
 const leader={
+ name:'Bapak Negara',
  hair:'#a1a5af',top:'#122843',
  head(m){
   m.cone('#11192c',0,.364,-.025,.924,.414,.84,.925)
@@ -77,6 +78,7 @@ const leader={
  },gesture(arms,t,h,b){greet(arms,t,h,b,false)}
 }
 const radio={
+ name:'Dimas Frekuensi',
  hair:'#422058',top:'#57268b',
  head(m){
   for(const k of sides){
@@ -110,6 +112,7 @@ const radio={
  }
 }
 const cook={
+ name:'Rara Rasa',
  top:'#d63945',hair:'#582337',
  head(m){
   m.cone(ivory,0,.389,0,.862,.384,.836,1.07)
@@ -132,6 +135,7 @@ const cook={
  },gesture(arms,t,h,b){greet(arms,t,h,b,true)}
 }
 const farmer={
+ name:'Ki Padi',
  hair:'#e5d6b7',top:'#196755',
  head(m){
   m.cone('#88532e',0,.324,0,1.49,.286,1.49,.26)
@@ -166,6 +170,7 @@ const farmer={
  }
 }
 const photo={
+ name:'Nila Jepret',
  hair:'#195477',top:'#f18123',
  head(m){
   m.ell('#ba2453',0,.334,-.022,1.04,.471,.963,.19)
