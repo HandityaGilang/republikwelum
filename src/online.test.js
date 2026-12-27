@@ -5,10 +5,11 @@ import assert from 'node:assert/strict'
 const page={hidden:false,querySelector:()=>({content:'/api'}),addEventListener(type,fn){this.shown=fn}}
 globalThis.document=page
 const {api}=await import('./api.js')
-const {allowed,arrived,nextArrivals,refreshCity,refreshMe,sendLook,start,state,takeHome,ui}=await import('./online.js')
+const {allowed,arrived,deleteAccount,endDevice,handoffLink,logout,nextArrivals,refreshCity,refreshMe,sendLook,start,state,takeHome,ui}=await import('./online.js')
 
 const MIN=60000,ok=data=>new Response(JSON.stringify(data)),no=(status,code)=>new Response(JSON.stringify({error:{code}}),{status})
-const resident={name:'Budi',state:'resident',ktw:'WLM-000007',home:'B1',look:{hair:2}}
+const resident={name:'Budi',state:'resident',ticket:{departAt:900000,seat:3},ktw:'WLM-000007',home:'B1',look:{hair:2}}
+const other={name:'Raka',state:'resident',ticket:{departAt:900000,seat:4},ktw:'WLM-000008',home:'B9',look:{hair:4}}
 const flush=()=>new Promise(setImmediate)
 async function signIn(){
  globalThis.fetch=async()=>ok(resident)
@@ -60,15 +61,17 @@ test('a failed request keeps the last good state',async()=>{
 
 test('a refused home keeps the old one and learns what is taken',async()=>{
  await signIn()
- globalThis.fetch=async path=>path==='/api/me/home'?no(409,'home_taken'):ok({taken:['B1','B2']})
+ globalThis.fetch=async path=>path==='/api/me'?ok(resident):path==='/api/me/home'?no(409,'home_taken'):ok({taken:['B1','B2']})
  await assert.rejects(takeHome('B2'),{code:'home_taken'})
  assert.equal(state.me.home,'B1');assert.deepEqual(state.taken,['B1','B2'])
 })
 
 test('an answer asked for before a change cannot undo it',async()=>{
  await signIn()
- let answer
- globalThis.fetch=path=>path==='/api/me'?new Promise(done=>{answer=done}):Promise.resolve(ok(path==='/api/me/home'?{home:'B2'}:{look:{hair:5}}))
+ // Every other time /me is asked, the answer waits: refreshMe first, then the check before the write.
+ let answer,held=false
+ globalThis.fetch=path=>path!=='/api/me'?Promise.resolve(ok(path==='/api/me/home'?{home:'B2'}:{look:{hair:5}})):
+  (held=!held)?new Promise(done=>{answer=done}):Promise.resolve(ok(resident))
  let late=refreshMe()
  await takeHome('B2');answer(ok(resident));await late
  assert.equal(state.me.home,'B2')
@@ -82,6 +85,41 @@ test('an answer asked for before a change cannot undo it',async()=>{
  await assert.rejects(api('/me/sessions'),{code:'no_session'})
  slow(ok(resident));await late
  assert.equal(state.me,null)
+})
+
+test('a page that shows one resident writes nothing once the browser is signed in as another',async()=>{
+ const acts={delete:deleteAccount,logout,home:()=>takeHome('B2'),look:()=>sendLook({hair:1}),handoff:handoffLink,device:()=>endDevice(5)}
+ // The one on the screen may have arrived or still be waiting for the vehicle.
+ for(const shown of [resident,{...resident,state:'queued',ktw:null,home:null}])for(const [name,act] of Object.entries(acts)){
+  globalThis.fetch=async()=>no(401,'no_session')
+  await refreshMe()
+  globalThis.fetch=async()=>ok(shown)
+  await refreshMe()
+  let switched=0
+  const writes=[]
+  ui.switched=()=>switched++
+  globalThis.fetch=async(path,{method})=>{if(method!=='GET')writes.push(method+' '+path);return ok(path==='/api/me'?other:{})}
+  await assert.rejects(act(),{code:'other_resident'},name)
+  assert.deepEqual(writes,[],name);assert.equal(switched,1,name)
+  // The page still belongs to the first one, so a second try is stopped as well.
+  assert.equal(state.me.name,'Budi',name)
+  await assert.rejects(act(),{code:'other_resident'},name)
+  assert.deepEqual(writes,[],name)
+ }
+ ui.switched=null
+})
+
+test('a resident whose vehicle arrives is still the same one',async()=>{
+ globalThis.fetch=async()=>no(401,'no_session')
+ await refreshMe()
+ globalThis.fetch=async()=>ok({...resident,state:'queued',ktw:null})
+ await refreshMe()
+ ui.switched=()=>assert.fail('taken for somebody else')
+ // The development arrival moves the departure as well.
+ globalThis.fetch=async()=>ok({...resident,ticket:{departAt:600000,seat:3}})
+ await refreshMe()
+ assert(arrived())
+ ui.switched=null
 })
 
 test('polling stops while hidden, resumes on return and never stacks',async t=>{
@@ -99,4 +137,21 @@ test('polling stops while hidden, resumes on return and never stacks',async t=>{
  t.mock.timers.tick(1);await flush();assert.equal(polls,3)
  t.mock.timers.tick(30000);await flush();assert.equal(polls,4)
  page.hidden=true;page.shown()
+})
+
+test('coming back to the tab finds out that somebody else signed in',async()=>{
+ await signIn()
+ let switched=0
+ ui.switched=()=>switched++
+ let who=resident
+ globalThis.fetch=async path=>path==='/api/me'?ok(who):path==='/api/city'?no(500,'server_error'):ok({residents:[]})
+ // A full poll first: the next one is far off, so only the return itself can ask again.
+ page.hidden=false;page.shown();await new Promise(done=>setTimeout(done,20))
+ page.hidden=true;page.shown()
+ assert.equal(switched,0)
+ who=other
+ page.hidden=false;page.shown();await flush();await flush()
+ page.hidden=true;page.shown()
+ ui.switched=null
+ assert(switched);assert.equal(state.me.name,'Budi')
 })

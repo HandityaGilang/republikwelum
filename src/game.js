@@ -634,7 +634,7 @@ function identity(){
  history.replaceState({welum:{...same&&left,savedLook:JSON.stringify(saved),visitor:{id:0,name,look}}},'')
 }
 async function live(){
- await start()
+ await start({switched:()=>changeScene(false)})
  if(!arrived())return main()
  identity()
  const room=scene(),{ktw}=state.me

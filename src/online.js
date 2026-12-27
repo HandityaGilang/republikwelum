@@ -8,9 +8,12 @@ export {online}
 const POLL_MS=30000,SLOW_MS=300000,STEP_MS=DEFAULTS.interval*60000
 
 export const state={city:null,me:null,roster:[],taken:null}
+// Set in the tab that a login as somebody else has started over, until the page says so.
+export const switchedKey='welum.ganti.v1'
 // Set by the interface. visitorAction(name): a visitor, or a resident still on the way, tried 'jalan', 'avatar',
 // 'hunian', 'kerja' or 'chat'. changed(what): after every change. adsReady(ads): after every good /city answer.
-export const ui={visitorAction:null,changed:null,adsReady:null}
+// switched(): this browser is now signed in as somebody else, so the page has to start over.
+export const ui={visitorAction:null,changed:null,adsReady:null,switched:null}
 
 const listeners=[]
 // fn(what), what being 'city', 'me', 'roster', 'home' or 'look'. Runs before ui.changed.
@@ -38,12 +41,36 @@ export function endSession(){
  emit('me')
 }
 events.noSession=endSession
+// The server gives no id. Its ticket (departure and seat) stays with a resident for good, and no two residents share
+// a name; together they tell people apart even when a name or a seat is given out again after a deletion.
+// While the vehicle is on its way the name decides alone, because the development arrival moves the departure.
+const ticketOf=me=>me.ticket.departAt+'.'+me.ticket.seat
+const same=(shown,now)=>shown.name===now.name&&(!shown.ktw||ticketOf(shown)===ticketOf(now))
+// The cookie belongs to the whole browser, so a login in another tab changes who this page speaks for.
+// Nothing on this page is theirs: it keeps showing the first resident, and writes nothing, until it starts over.
+function startOver(){
+ try{sessionStorage.setItem(switchedKey,'1')}catch{} // Blocked storage costs only the notice.
+ ui.switched?.()
+}
+// Every write for the resident comes through here. An account must not change because of another one's button.
+async function confirmMe(){
+ const shown=state.me,now=await api('/me')
+ if(shown&&same(shown,now))return
+ if(shown)startOver()
+ throw Object.assign(Error('other_resident'),{status:409,code:'other_resident'})
+}
+async function asMe(path,options){
+ await confirmMe()
+ return api(path,options)
+}
 export async function refreshMe(){
  const mine=++latest
  let me
  try{me=await api('/me')}catch{return state.me}
  if(mine!==latest)return state.me
- known=true;state.me=me
+ known=true
+ if(state.me&&!same(state.me,me)){startOver();return state.me}
+ state.me=me
  emit('me')
  return state.me
 }
@@ -68,7 +95,7 @@ export async function refreshTaken(){state.taken=(await api('/homes/taken')).tak
 
 export async function takeHome(address){
  let home
- try{home=(await api('/me/home',{method:'POST',body:{address}})).home}catch(error){
+ try{home=(await asMe('/me/home',{method:'POST',body:{address}})).home}catch(error){
   if(error.code==='home_taken')await refreshTaken().catch(()=>{})
   throw error
  }
@@ -77,16 +104,16 @@ export async function takeHome(address){
  emit('home')
 }
 export async function sendLook(look){
- const saved=(await api('/me/look',{method:'POST',body:{look}})).look
+ const saved=(await asMe('/me/look',{method:'POST',body:{look}})).look
  latest++
  if(state.me)state.me.look=saved
  emit('look')
  return saved
 }
-export const endDevice=id=>api('/me/sessions/'+id,{method:'DELETE'})
-export const handoffLink=()=>api('/me/handoff',{method:'POST'})
-export const logout=()=>api('/logout',{method:'POST'})
-export const deleteAccount=()=>api('/me',{method:'DELETE'})
+export const endDevice=id=>asMe('/me/sessions/'+id,{method:'DELETE'})
+export const handoffLink=()=>asMe('/me/handoff',{method:'POST'})
+export const logout=()=>asMe('/logout',{method:'POST'})
+export const deleteAccount=()=>asMe('/me',{method:'DELETE'})
 // Follows the KTW number, so a resident who never saved a look gets the same starter look on every device.
 export const starterLook=()=>preset(Number(state.me.ktw.slice(4)))
 export const myLook=()=>state.me.look??starterLook()
@@ -117,7 +144,8 @@ async function poll(){
 export async function start(hooks){
  Object.assign(ui,hooks)
  document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&!state.me)known=false // Another tab may have logged in meanwhile.
+  // Another tab may have logged in, or in as somebody else, meanwhile.
+  if(!document.hidden)state.me?refreshMe():known=false
   plan()
  })
  await poll()

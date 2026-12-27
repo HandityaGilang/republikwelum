@@ -139,7 +139,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
      restore()
     })
    }catch(e){
-    if(!$('takeHome'))return
+    if(!$('takeHome')||e.code==='other_resident')return
     if(isTaken(e)){chooseOnline(site,choice.unit);return}
     $('homeLead').className='lead three err';$('homeLead').setAttribute('role','alert')
     $('homeLead').textContent='Pilihan hunianmu belum tersimpan '+offlineText
@@ -161,7 +161,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
   $('moveGo').onclick=async()=>{
    $('moveGo').disabled=$('moveBack').disabled=true
    try{await locked(()=>transfer(choice,()=>takeHome(choice.unit)))}catch(e){
-    if(!$('moveGo'))return
+    if(!$('moveGo')||e.code==='other_resident')return
     const taken=isTaken(e)
     $('homeLead').className='lead four err';$('homeLead').setAttribute('role','alert')
     $('homeLead').textContent='Kamu tetap tinggal di '+name+'. '+(taken?(choice.kind?word+' '+choice.unit.split(' · ')[1]:to)+' baru saja ditempati warga lain, jadi pilih '+word.toLowerCase()+' lain di peta.':'Perpindahan belum berhasil '+offlineText)

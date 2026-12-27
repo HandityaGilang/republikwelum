@@ -7,7 +7,7 @@ import {schedule} from './hub.js'
 import {sites,vacancies,occupied} from './housing-map.js'
 import {districtOf} from '../shared/addresses.js'
 import {api} from './api.js'
-import {arrived,deleteAccount,endDevice,endSession,handoffLink,logout,myLook,refreshCity,refreshMe,refreshTaken,sendLook,serverNow,state,ui} from './online.js'
+import {arrived,deleteAccount,endDevice,endSession,handoffLink,logout,myLook,refreshCity,refreshMe,refreshTaken,sendLook,serverNow,state,switchedKey,ui} from './online.js'
 
 const $=id=>document.getElementById(id)
 const paths={
@@ -223,6 +223,8 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
    (s.current||s.ended?'':'<button class="risk" data-session="'+s.id+'" aria-label="Keluarkan '+esc(device(s))+'">Keluarkan</button>')+'</li>').join('')+'</ul>'
   for(const b of box.querySelectorAll('[data-session]'))b.onclick=()=>askEnd(sessions.find(s=>String(s.id)===b.dataset.session))
  }
+ // A failed write, in words. None when the page is about to say something itself: the session ended, or it starts over.
+ const failed=(e,text)=>state.me&&e.code!=='other_resident'?text:null
  // A question before an act that cannot be taken back. The filled button keeps things as they are.
  function confirm({title,lead,note='',stay,go,glyph,act,back}){
   dialog('<h2 tabindex="-1">'+title+'</h2><p class="lead" id="askLead">'+lead+'</p>'+(note&&'<p class="small" id="askNote">'+note+'</p>')+
@@ -241,7 +243,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
    stay:'Biarkan tetap masuk',go:'Keluarkan perangkat',glyph:'out',back:account,
    act:async()=>{
     try{await endDevice(s.id)}catch(e){
-     if(e.code!=='not_found')return state.me&&'Akunmu belum keluar dari perangkat itu karena koneksi terputus. Coba sekali lagi.'
+     if(e.code!=='not_found')return failed(e,'Akunmu belum keluar dari perangkat itu karena koneksi terputus. Coba sekali lagi.')
     }
     s.ended=true;link=null // The server cancels open login links together with the session.
     if($('askGo'))account()
@@ -252,7 +254,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   confirm({title:'Hapus akun '+esc(name)+'?',lead:'Nama, KTW '+ktw+', hunian, dan tampilan avatarmu langsung terhapus dan tidak bisa dikembalikan. Persetujuan penggunaan datamu ikut dicabut.',
    note:'Yang tersisa hanya angka total tayangan iklan, tanpa identitasmu.',stay:'Tetap jadi warga',go:'Hapus akun selamanya',glyph:'trash',back:account,
    act:async()=>{
-    try{await deleteAccount()}catch{return state.me&&'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.'}
+    try{await deleteAccount()}catch(e){return failed(e,'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.')}
     leave('Akunmu sudah dihapus. Terima kasih pernah tinggal di Welakarta.')
    }})
  }
@@ -265,7 +267,8 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
  }
  async function signOut(){
   $('logout').disabled=true
-  try{await logout()}catch{
+  try{await logout()}catch(e){
+   if(!failed(e,true))return
    dialog('<h2 tabindex="-1">Kamu belum keluar</h2><p class="lead">Koneksi terputus, jadi akunmu masih aktif di perangkat ini.</p><div class="pair"><button class="act" id="again" data-first>Coba keluar lagi</button><button class="alt" id="toAccount">'+icon('left')+'Kembali ke akun</button></div>')
    on('again',()=>{account();signOut()});on('toAccount',account)
    return
@@ -312,6 +315,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
    link={url,until}
    drawLink();$('copyLink').focus()
   }catch(e){
+   if(!failed(e,true))return
    drawLink(e.code==='slow_down'?'Kamu sudah minta lima tautan dalam satu jam terakhir. Tunggu satu jam, lalu coba lagi, ya.':'Tautan belum bisa dibuat karena koneksi terputus. Coba sekali lagi.')
    $('makeLink')?.focus()
   }
@@ -495,5 +499,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   countWalk(ms)
  },500)
  changed('me')
+ if(state.me&&recall('sessionStorage',switchedKey))notify('Browser ini sekarang masuk sebagai '+state.me.name+'.',9000)
+ keep('sessionStorage',switchedKey,null)
  return {book,full,labels}
 }
