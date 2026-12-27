@@ -71,7 +71,7 @@ matches is served from `dist/`.
 | `city.js`, `homes.js`, `looks.js` | The public city state; one home per resident; saved looks and the roster |
 | `instagram.js`, `bot-copy.js` | Webhook, polling fallback, replies, and the development stand-in for Meta's Graph API |
 | `ads.js`, `admin.js`, `report.js` | Placements, event intake, creative files and the daily roll-up; the admin API behind Cloudflare Access; the report and its CSV |
-| `cron.js` | Polling, arrivals, roll-up and cleanup |
+| `cron.js` | Each minute, every step on its own: arrivals first, then the Instagram token refresh (the current token lives in D1, seeded from the secret), polling, roll-up and cleanup |
 
 The schema is `server/migrations/`. D1 has no interactive transactions: writes that must agree go in
 one `batch()`, conditional steps keyed on a per-request nonce, with UNIQUE and CHECK constraints
