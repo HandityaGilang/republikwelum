@@ -1,12 +1,13 @@
 // /laporan/<token>: one campaign's figures as GET /api/report/<token> returns them. The token goes to that
 // API and to the CSV address, nowhere else. The page adds one thing: a sum of the days per placement.
+import {SLOTS} from '../../shared/slots.js'
+
 const token=location.pathname.split('/')[2]
 const main=document.getElementById('isi')
 
-// Same names as admin.js. A slot without a name here shows its id.
-const SLOT_NAMES={'billboard-1':'Baliho 1, Kuliner Kulon','billboard-2':'Baliho 2, Balai Kota','billboard-3':'Baliho 3, Kuliner Wetan','billboard-4':'Baliho 4, Bioskop','radio-break':'Radio'}
-const slotName=id=>Object.hasOwn(SLOT_NAMES,id)?SLOT_NAMES[id]:id
-const isRadio=id=>id.startsWith('radio')
+const slotOf=id=>SLOTS.find(slot=>slot.id===id)
+const slotName=id=>{const {kind,name,place}=slotOf(id);return kind==='radio'?name:`${name}, ${place}`}
+const isRadio=id=>slotOf(id).kind==='radio'
 
 const escape=value=>String(value).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 
@@ -72,8 +73,7 @@ function table(rows,slot){
 
 function show(report){
  const {rows,totals}=report
- const order=Object.keys(SLOT_NAMES),place=id=>order.includes(id)?order.indexOf(id):order.length
- const slots=[...new Set(rows.map(row=>row.slot))].sort((a,b)=>place(a)-place(b))
+ const slots=SLOTS.map(({id})=>id).filter(id=>rows.some(row=>row.slot===id))
  const split=[['',totals.viewable,'terlihat'],['b',totals.nonviewable,'tidak terlihat'],['c',totals.undetermined,'tidak terukur']]
  const now=Date.now()
  document.title=`${report.campaign}, laporan kampanye`

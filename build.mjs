@@ -31,8 +31,8 @@ if(process.argv.includes('--web')){
  page=swap(page,'<script>/*GAME*/</script>','<script src="'+emit('js',out.outputFiles[0].text)+'"></script>')
  fs.writeFileSync('dist/index.html',page+'\n<!--\n'+read('node_modules/three/LICENSE')+'\n'+read(fonts+'LICENSE')+'\n-->')
  if(fs.existsSync('server/pages'))fs.cpSync('server/pages','dist',{recursive:true,filter:src=>!src.endsWith('.gitkeep')})
- // masuk.js imports the name and age rules from shared/, which dist/ does not hold: bundle it over its copy.
- await build({entryPoints:['server/pages/masuk.js'],minify:true,bundle:true,format:'iife',outfile:'dist/masuk.js'})
+ // These import from shared/, which dist/ does not hold: bundle them over their copies.
+ await build({entryPoints:['masuk','laporan','admin'].map(name=>'server/pages/'+name+'.js'),minify:true,bundle:true,format:'iife',outdir:'dist'})
  const forever='\n  Cache-Control: public, max-age=31536000, immutable\n'
  fs.writeFileSync('dist/_headers',['/game.*','/audio/*','/fonts/*'].map(path=>path+forever).join('')+'/masuk*\n  Referrer-Policy: no-referrer\n  Cache-Control: no-store\n')
  console.log('dist siap')
