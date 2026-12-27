@@ -6,10 +6,11 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  const errors=[]
  page.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)})
  // Override only the preview camera, clipping foreground buildings across the street.
+ // [\w$], not \w: a minified name may hold '$'.
  const html=fs.readFileSync('Republik-Welum.html','utf8')
- .replace(/(let\{x:\w+,z:\w+,w:\w+,yaw:\w+,pitch:\w+\}=)(\w+);Math.hypot/,'$1(window.shopCamera||$2);Math.hypot')
+ .replace(/(let\{x:[\w$]+,z:[\w$]+,w:[\w$]+,yaw:[\w$]+,pitch:[\w$]+\}=)([\w$]+);Math.hypot/,'$1(window.shopCamera||$2);Math.hypot')
  .replace(/\.near=\.1,/,'.near=window.shopCamera?49-window.shopCamera.clip:.1,')
- assert(html.includes('window.shopCamera||'))
+ assert(html.includes('window.shopCamera||')&&html.includes('.near=window.shopCamera?'))
  await page.setContent(html)
  await page.waitForSelector('#map canvas',{timeout:16000})
  await page.addStyleTag({content:'body > :not(#map){visibility:hidden!important}'})
