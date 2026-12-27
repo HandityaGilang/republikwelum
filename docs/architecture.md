@@ -17,7 +17,7 @@ The file opens from disk with no network. `node build.mjs --serve` also serves i
 
 The radio audio is the reason the file is about 16 MB. `node build.mjs --web` therefore writes
 `dist/` for the Worker: the game script and style under hashed names, audio, fonts and images as
-separate files, the pages from `server/pages/` (with `masuk.js` bundled) and a `_headers` file.
+separate files, the pages from `server/pages/` (with `masuk.js`, `admin.js` and `laporan.js` bundled, since they import from `shared/`) and a `_headers` file.
 
 ## Scenes
 
