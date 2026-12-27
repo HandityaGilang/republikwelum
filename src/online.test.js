@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const page={hidden:false,querySelector:()=>({content:'/api'}),addEventListener(type,fn){this.shown=fn}}
 globalThis.document=page
 const {api}=await import('./api.js')
-const {allowed,arrived,deleteAccount,endDevice,handoffLink,logout,nextArrivals,refreshCity,refreshMe,sendLook,start,state,takeHome,ui}=await import('./online.js')
+const {allowed,arrived,deleteAccount,endDevice,endSession,handoffLink,logout,nextArrivals,refreshCity,refreshMe,sendLook,start,state,takeHome,ui}=await import('./online.js')
 
 const MIN=60000,ok=data=>new Response(JSON.stringify(data)),no=(status,code)=>new Response(JSON.stringify({error:{code}}),{status})
 const resident={name:'Budi',state:'resident',ticket:{departAt:900000,seat:3},ktw:'WLM-000007',home:'B1',look:{hair:2}}
@@ -88,6 +88,40 @@ test('a move whose answer is lost counts when the server has made it',async()=>{
  after=null;probe=lost
  await signIn();globalThis.fetch=server
  await assert.rejects(takeHome('B2'),{status:0,unsure:true})
+})
+
+test('a deletion whose answer is lost still ends as a deletion',async()=>{
+ const me={name:resident.name,ktw:resident.ktw},lost=async()=>{throw TypeError('network')}
+ // answers: what /me says each time it is asked. The deletion itself never gets an answer.
+ const server=(...answers)=>{globalThis.fetch=async path=>path==='/api/me'&&!answers.length?lost():answers.shift()()}
+ const yes=async()=>ok(resident),gone=async()=>no(401,'no_session')
+ const live=async()=>{await signIn();state.roster=[me,{name:'Raka',ktw:other.ktw}]}
+
+ await live();server(yes,lost,gone)
+ await deleteAccount()
+ assert.equal(state.me,null);assert.equal(state.deleted,true)
+ assert.deepEqual(state.roster.map(r=>r.name),['Raka'])
+
+ // The account is still there, so a session that ends later is no deletion.
+ await live();server(yes,lost,yes)
+ await assert.rejects(deleteAccount(),error=>error.status===0&&!error.unsure)
+ assert.equal(state.me.name,'Budi')
+ endSession()
+ assert.equal(state.deleted,false);assert.equal(state.roster.length,2)
+
+ // No answer to either question; the second try, or a poll, learns that it had worked.
+ await live();server(yes,lost,lost)
+ await assert.rejects(deleteAccount(),{status:0,unsure:true})
+ server(gone)
+ await assert.rejects(deleteAccount(),{status:401})
+ assert.equal(state.deleted,true)
+
+ // Unsure, but the resident is still there and logs out.
+ await live();server(yes,lost,lost)
+ await assert.rejects(deleteAccount(),{unsure:true})
+ server(yes,async()=>ok({ok:true}))
+ await logout();endSession()
+ assert.equal(state.deleted,false)
 })
 
 test('nothing tells of a move before the one who asked for it',async()=>{

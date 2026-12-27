@@ -254,8 +254,9 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   confirm({title:'Hapus akun '+esc(name)+'?',lead:'Nama, KTW '+ktw+', hunian, dan tampilan avatarmu langsung terhapus dan tidak bisa dikembalikan. Persetujuan penggunaan datamu ikut dicabut.',
    note:'Yang tersisa hanya angka total tayangan iklan, tanpa identitasmu.',stay:'Tetap jadi warga',go:'Hapus akun selamanya',glyph:'trash',back:account,
    act:async()=>{
-    try{await deleteAccount()}catch(e){return failed(e,'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.')}
-    leave('Akunmu sudah dihapus. Terima kasih pernah tinggal di Welakarta.')
+    try{await deleteAccount()}catch(e){
+     return failed(e,e.unsure?'Penghapusan akunmu belum bisa dipastikan karena koneksi terputus. Coba sekali lagi.':'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.')
+    }
    }})
  }
  function leave(text){
@@ -481,7 +482,8 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   }
   if(phase==='visitor'&&before&&before!=='visitor'){
    if(popup.open)popup.close()
-   notify(leaving??'Kamu sudah keluar dari perangkat ini. Kirim MASUK lewat DM'+(handle()?' @'+handle():'')+' untuk masuk lagi.',9000)
+   notify(leaving??(state.deleted?before==='waiting'?'Akun dan tiketmu sudah dihapus.':'Akunmu sudah dihapus. Terima kasih pernah tinggal di Welakarta.':
+    'Kamu sudah keluar dari perangkat ini. Kirim MASUK lewat DM'+(handle()?' @'+handle():'')+' untuk masuk lagi.'),9000)
    leaving=null
   }
  }

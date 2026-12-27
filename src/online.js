@@ -7,7 +7,8 @@ export {online}
 
 const POLL_MS=30000,SLOW_MS=300000,STEP_MS=DEFAULTS.interval*60000
 
-export const state={city:null,me:null,roster:[],taken:null}
+// deleted: the last session ended because the account was deleted.
+export const state={city:null,me:null,roster:[],taken:null,deleted:false}
 // Set in the tab that a login as somebody else has started over, until the page says so.
 export const switchedKey='welum.ganti.v1'
 // Set by the interface. visitorAction(name): a visitor, or a resident still on the way, tried 'jalan', 'avatar',
@@ -35,12 +36,19 @@ export function allowed(name){
 // While a home is being written they are dropped too: the page would reload for the new address before the house
 // design and the furniture are kept.
 let latest=0,known=false,moving=false
+// A deletion is on its way, or was sent and never answered: a session that ends now ended by it.
+let deleting=false
 // The server ended this browser's session: a 401, a logout or a deleted account.
 export function endSession(){
  known=true;latest++
  if(!state.me)return
+ const {ktw}=state.me
+ state.deleted=deleting;deleting=false
  state.me=null
  emit('me')
+ if(!state.deleted)return
+ state.roster=state.roster.filter(r=>r.ktw!==ktw)
+ emit('roster')
 }
 events.noSession=endSession
 // The server gives no id. Its ticket (departure and seat) stays with a resident for good, and no two residents share
@@ -57,7 +65,7 @@ function startOver(){
 // Every write for the resident comes through here. An account must not change because of another one's button.
 async function confirmMe(){
  const shown=state.me,now=await api('/me')
- if(shown&&same(shown,now))return
+ if(shown&&same(shown,now)){deleting=false;return}
  if(shown)startOver()
  throw Object.assign(Error('other_resident'),{status:409,code:'other_resident'})
 }
@@ -122,7 +130,18 @@ export async function sendLook(look){
 export const endDevice=id=>asMe('/me/sessions/'+id,{method:'DELETE'})
 export const handoffLink=()=>asMe('/me/handoff',{method:'POST'})
 export const logout=()=>asMe('/logout',{method:'POST'})
-export const deleteAccount=()=>asMe('/me',{method:'DELETE'})
+// Rejects with unsure set when nobody could say whether the account is gone.
+export async function deleteAccount(){
+ await confirmMe()
+ deleting=true
+ try{await api('/me',{method:'DELETE'})}catch(error){
+  // A lost answer is not a refusal. If the account is gone, this question ends the session.
+  if(state.me)await api('/me').then(()=>{deleting=false},e=>{error.unsure=e.status!==401})
+  if(state.me)throw error
+  return
+ }
+ endSession()
+}
 // Follows the KTW number, so a resident who never saved a look gets the same starter look on every device.
 export const starterLook=()=>preset(Number(state.me.ktw.slice(4)))
 export const myLook=()=>state.me.look??starterLook()
