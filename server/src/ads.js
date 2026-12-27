@@ -39,6 +39,7 @@ async function count(db,key,bucket){
 // One IPv6 customer holds a whole /64, so its first four groups are the address that counts.
 function network(ip){
  if(!ip.includes(':'))return ip
+ if(ip.includes('.'))return ip.slice(ip.lastIndexOf(':')+1) // IPv4 written as IPv6: the IPv4 address is the visitor.
  const [head,tail]=ip.split('::').map(part=>part.split(':').filter(Boolean))
  const groups=tail?[...head,...Array(Math.max(0,8-head.length-tail.length)).fill('0'),...tail]:head
  return groups.slice(0,4).join(':')

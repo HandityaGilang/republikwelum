@@ -39,6 +39,20 @@ async function post(events,{session=SESSION,now=NOW,agent='Mozilla/5.0',ip='192.
 const stored=()=>rows('SELECT placement_id AS p, kind FROM ad_events ORDER BY placement_id, kind')
 
 describe('active placements',()=>{
+ it('keeps every figure and never reuses an id when migration 0004 rebuilds the table',async()=>{
+  await post([{p:1,k:'rendered'},{p:1,k:'viewable'}])
+  await run("INSERT INTO ad_daily (day,placement_id,kind,n) VALUES ('2027-03-09',1,'rendered',7)")
+  const tables=()=>Promise.all(['placements','ad_events','ad_daily'].map(t=>rows('SELECT * FROM '+t+' ORDER BY 1,2,3')))
+  const before=await tables()
+  const rebuild=env.TEST_MIGRATIONS.find(m=>m.name.startsWith('0004')).queries.filter(q=>!q.includes('ig_token'))
+  await env.DB.batch(rebuild.map(q=>env.DB.prepare(q)))
+  expect(await tables()).toEqual(before)
+  expect(before[1]).toHaveLength(2)
+  await run('DELETE FROM placements WHERE id=5')
+  await run("INSERT INTO placements (campaign_id,creative_id,slot,starts_at,ends_at) VALUES (1,1,'venue-warteg',0,?1)",NOW)
+  expect((await rows('SELECT MAX(id) AS id FROM placements'))[0].id).toBe(6)
+  await expect(run("INSERT INTO placements (campaign_id,creative_id,slot,starts_at,ends_at) VALUES (1,1,'billboard-1',0,?1)",NOW)).rejects.toThrow(/slot_taken/)
+ })
  it('holds only placements inside their dates on a running campaign',async()=>{
   expect(await activePlacements(env.DB,NOW)).toEqual([{id:1,slot:'billboard-1',kind:'billboard',brand:'Merek Contoh',headline:'Judul',body:'Isi',clickUrl:'https://contoh.invalid/',file:'/ads/file/1',colorA:'#112233',colorB:'#445566'}])
  })
@@ -138,6 +152,10 @@ describe('limits per address',()=>{
   await expect(forged(900,{ip:'2001:db8:0:7:a:b:c:d'})).rejects.toMatchObject(refused)
   expect(await forged(901,{ip:'2001:db8:0:8::1'})).toEqual({accepted:2})
   expect(await forged(902,{ip:'2001:db8::7:0:0:1'})).toEqual({accepted:2})
+  // An IPv4 address written as IPv6 is that IPv4 address, not one bucket for all of them.
+  for(let i=0;i<NEW_SESSIONS_PER_HOUR;i++)await forged(1000+i,{ip:'::ffff:198.51.100.1'})
+  await expect(forged(1900,{ip:'198.51.100.1'})).rejects.toMatchObject(refused)
+  expect(await forged(1901,{ip:'::ffff:198.51.100.2'})).toEqual({accepted:2})
  },30000)
  it('refuses an address past its posts in a minute and writes nothing for it',async()=>{
   await post([])
