@@ -263,7 +263,7 @@ Slots (`shared/slots.js`):
 
 The figures follow the IAB/MRC in-game measurement guideline but are **not audited or accredited**.
 Never describe them as accredited. The server limits what one internet address can add in an hour, which
-stops a simple loop; the counts are not audited for invalid traffic, so never promise a brand that they are.
+bounds a simple loop but does not end forging: the counts are not audited for invalid traffic.
 
 ## 6. Rehearse on your own machine
 
