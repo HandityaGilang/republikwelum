@@ -83,6 +83,10 @@ export async function sendLook(look){
  emit('look')
  return saved
 }
+export const endDevice=id=>api('/me/sessions/'+id,{method:'DELETE'})
+export const handoffLink=()=>api('/me/handoff',{method:'POST'})
+export const logout=()=>api('/logout',{method:'POST'})
+export const deleteAccount=()=>api('/me',{method:'DELETE'})
 // Follows the KTW number, so a resident who never saved a look gets the same starter look on every device.
 export const starterLook=()=>preset(Number(state.me.ktw.slice(4)))
 export const myLook=()=>state.me.look??starterLook()

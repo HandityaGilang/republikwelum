@@ -7,7 +7,7 @@ import {schedule} from './hub.js'
 import {sites,vacancies,occupied} from './housing-map.js'
 import {districtOf} from '../shared/addresses.js'
 import {api} from './api.js'
-import {arrived,endSession,myLook,refreshCity,refreshMe,refreshTaken,sendLook,serverNow,state,ui} from './online.js'
+import {arrived,deleteAccount,endDevice,endSession,handoffLink,logout,myLook,refreshCity,refreshMe,refreshTaken,sendLook,serverNow,state,ui} from './online.js'
 
 const $=id=>document.getElementById(id)
 const paths={
@@ -203,7 +203,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
    '<section class="part"><h3>Buka di browser lain</h3><div class="message"><p class="small" id="linkNote"></p></div><div id="linkBox"></div></section>'+
    '<section class="part ends"><button class="soft" id="logout">'+icon('out')+'Keluar</button><button class="risk" id="erase">'+icon('trash')+'Hapus akun</button></section>')
   on('showCard',()=>{dialog('<h2 tabindex="-1">KTW saya</h2>'+card()+'<button class="alt" id="toAccount">'+icon('left')+'Kembali ke akun</button>');on('toAccount',account)})
-  on('logout',logout);on('erase',erase)
+  on('logout',signOut);on('erase',erase)
   drawLink();drawDevices()
   if(sessions)return
   try{sessions=(await api('/me/sessions')).sessions}catch{}
@@ -221,7 +221,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   box.innerHTML='<ul class="devices">'+list.map(s=>'<li'+(s.ended?' class="ended"':'')+'><div><b>'+esc(device(s))+'</b><span'+(s.ended?' role="status"':'')+'>'+
    (s.current?'Perangkat ini':s.ended?'Sudah dikeluarkan':'Terakhir '+wib(s.seenAt,{day:'numeric',month:'short'})+', '+clock(s.seenAt)+' WIB')+'</span></div>'+
    (s.current||s.ended?'':'<button class="risk" data-session="'+s.id+'" aria-label="Keluarkan '+esc(device(s))+'">Keluarkan</button>')+'</li>').join('')+'</ul>'
-  for(const b of box.querySelectorAll('[data-session]'))b.onclick=()=>endDevice(sessions.find(s=>String(s.id)===b.dataset.session))
+  for(const b of box.querySelectorAll('[data-session]'))b.onclick=()=>askEnd(sessions.find(s=>String(s.id)===b.dataset.session))
  }
  // A question before an act that cannot be taken back. The filled button keeps things as they are.
  function confirm({title,lead,note='',stay,go,glyph,act,back}){
@@ -236,11 +236,11 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
    $('askGo').disabled=false
   })
  }
- function endDevice(s){
+ function askEnd(s){
   confirm({title:'Keluarkan '+esc(device(s))+'?',lead:'Akunmu langsung keluar dari perangkat itu. Kalau mau masuk lagi di sana, kirim MASUK lewat DM.',
    stay:'Biarkan tetap masuk',go:'Keluarkan perangkat',glyph:'out',back:account,
    act:async()=>{
-    try{await api('/me/sessions/'+s.id,{method:'DELETE'})}catch(e){
+    try{await endDevice(s.id)}catch(e){
      if(e.code!=='not_found')return state.me&&'Akunmu belum keluar dari perangkat itu karena koneksi terputus. Coba sekali lagi.'
     }
     s.ended=true;link=null // The server cancels open login links together with the session.
@@ -252,7 +252,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   confirm({title:'Hapus akun '+esc(name)+'?',lead:'Nama, KTW '+ktw+', hunian, dan tampilan avatarmu langsung terhapus dan tidak bisa dikembalikan. Persetujuan penggunaan datamu ikut dicabut.',
    note:'Yang tersisa hanya angka total tayangan iklan, tanpa identitasmu.',stay:'Tetap jadi warga',go:'Hapus akun selamanya',glyph:'trash',back:account,
    act:async()=>{
-    try{await api('/me',{method:'DELETE'})}catch{return state.me&&'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.'}
+    try{await deleteAccount()}catch{return state.me&&'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.'}
     leave('Akunmu sudah dihapus. Terima kasih pernah tinggal di Welakarta.')
    }})
  }
@@ -263,11 +263,11 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   if(leaving)notify(leaving,9000)
   leaving=null
  }
- async function logout(){
+ async function signOut(){
   $('logout').disabled=true
-  try{await api('/logout',{method:'POST'})}catch{
+  try{await logout()}catch{
    dialog('<h2 tabindex="-1">Kamu belum keluar</h2><p class="lead">Koneksi terputus, jadi akunmu masih aktif di perangkat ini.</p><div class="pair"><button class="act" id="again" data-first>Coba keluar lagi</button><button class="alt" id="toAccount">'+icon('left')+'Kembali ke akun</button></div>')
-   on('again',()=>{account();logout()});on('toAccount',account)
+   on('again',()=>{account();signOut()});on('toAccount',account)
    return
   }
   leave('Kamu sudah keluar. Kapan pun mau kembali, kirim MASUK lewat DM'+(handle()?' @'+handle():'')+'.')
@@ -307,7 +307,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   $('makeLink').disabled=true
   const until=serverNow()+LINK_MS
   try{
-   const {url}=await api('/me/handoff',{method:'POST'})
+   const {url}=await handoffLink()
    if(!$('linkBox'))return // Closed meanwhile: the link is forgotten.
    link={url,until}
    drawLink();$('copyLink').focus()
