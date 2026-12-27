@@ -101,10 +101,19 @@ furniture and house design, the radio settings and chat between tabs.
 | `localStorage` `welum.daily.<date>.<job>`, `welum.pay.v1.*` | Older daily records and pay slips, imported once into the economy record |
 | `localStorage` `welum.fm.settings` | Radio settings |
 | `localStorage` `welum.tiket.v1` | Online: a ticket was seen, so the arrival is greeted once |
+| `localStorage` and `sessionStorage` `welum.warga.v1` | Online: whose data this is, as the resident's ticket (departure and seat), never the name |
+| `sessionStorage` `welum.ganti.v1` | Online: another resident signed in to this browser, so the page started over and says so once |
 | `sessionStorage` `welum.ajakan.v1` | Online: the home invitation was shown |
 | `sessionStorage` `welum.page.v1` | Online: a random id per tab for ad events, unrelated to the resident |
 | `sessionStorage` `welum.lastSpawn` | Last spawn district, so two sessions in a row start somewhere different |
 | `BroadcastChannel` `welum.chat.v1.*` | Nearby chat and positions between tabs of the same browser |
+
+Online, the wallet, pay and daily records, home, rooms, ticket, invitation, ad session, last spawn and
+the scene in `history.state` belong to one resident (`keepFor` in `online.js`). They stay after a logout
+and are cleared when a different resident signs in or the account is deleted. The radio settings stay.
+
+The session cookie belongs to the whole browser, so every write for the resident first re-reads
+`/api/me` (`confirmMe` in `online.js`); if it names somebody else, nothing is sent and the page reloads.
 
 The order of the avatar variants in `wardrobe.js` is part of the saved format: reordering them
 changes how saved looks render.

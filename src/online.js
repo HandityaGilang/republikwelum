@@ -36,6 +36,26 @@ export function allowed(name){
 // While a home is being written they are dropped too: the page would reload for the new address before the house
 // design and the furniture are kept.
 let latest=0,known=false,moving=false
+// What this browser keeps for a resident: wallet and work (the older pay records would refill a new wallet), house
+// design, furniture, the ticket to greet; and per tab the ad session, the invitation, the spawn and the scene left.
+const kept={
+ localStorage:/^welum\.((economy|hunian|tiket)\.v1$|room\.v1\.|pay\.v1\.|daily\.)/,
+ sessionStorage:/^welum\.((page|ajakan)\.v1|lastSpawn)$/
+}
+const ownerKey='welum.warga.v1'
+// Leaves the kept data to me, the resident now signed in, or to nobody. Another resident's goes; data without an
+// owner is taken over. A logout does not come here: the same person usually returns.
+function keepFor(me){
+ for(const [name,mine] of Object.entries(kept))try{
+  const store=globalThis[name],owner=store.getItem(ownerKey),now=me&&ticketOf(me)
+  if(now&&owner===now)continue
+  if(!now||owner!==null){
+   for(const key of Object.keys(store))if(mine.test(key)&&!(me&&store.getItem(key)===me.name))store.removeItem(key) // A ticket in this very name is theirs.
+   if(name==='sessionStorage')history.replaceState(null,'')
+  }
+  now?store.setItem(ownerKey,now):store.removeItem(ownerKey)
+ }catch{} // Blocked storage kept nothing.
+}
 // A deletion is on its way, or was sent and never answered: a session that ends now ended by it.
 let deleting=false
 // The server ended this browser's session: a 401, a logout or a deleted account.
@@ -45,6 +65,7 @@ export function endSession(){
  const {ktw}=state.me
  state.deleted=deleting;deleting=false
  state.me=null
+ if(state.deleted)keepFor(null)
  emit('me')
  if(!state.deleted)return
  state.roster=state.roster.filter(r=>r.ktw!==ktw)
@@ -80,6 +101,7 @@ export async function refreshMe(){
  if(mine!==latest||moving)return state.me
  known=true
  if(state.me&&!same(state.me,me)){startOver();return state.me}
+ keepFor(me)
  state.me=me
  emit('me')
  return state.me

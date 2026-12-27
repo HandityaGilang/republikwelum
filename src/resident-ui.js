@@ -252,7 +252,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
  function erase(){
   const {name,ktw}=state.me
   confirm({title:'Hapus akun '+esc(name)+'?',lead:'Nama, KTW '+ktw+', hunian, dan tampilan avatarmu langsung terhapus dan tidak bisa dikembalikan. Persetujuan penggunaan datamu ikut dicabut.',
-   note:'Yang tersisa hanya angka total tayangan iklan, tanpa identitasmu.',stay:'Tetap jadi warga',go:'Hapus akun selamanya',glyph:'trash',back:account,
+   note:'Dompet dan tataan perabot di browser ini ikut terhapus. Catatan tayangan iklan tidak memuat identitasmu, jadi tetap tersimpan sampai 90 hari.',stay:'Tetap jadi warga',go:'Hapus akun selamanya',glyph:'trash',back:account,
    act:async()=>{
     try{await deleteAccount()}catch(e){
      return failed(e,e.unsure?'Penghapusan akunmu belum bisa dipastikan karena koneksi terputus. Coba sekali lagi.':'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.')

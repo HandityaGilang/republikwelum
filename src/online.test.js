@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 
 const page={hidden:false,querySelector:()=>({content:'/api'}),addEventListener(type,fn){this.shown=fn}}
 globalThis.document=page
+const storage=()=>Object.create({getItem(key){return Object.hasOwn(this,key)?this[key]:null},setItem(key,value){this[key]=String(value)},removeItem(key){delete this[key]}})
+globalThis.localStorage=storage();globalThis.sessionStorage=storage()
+globalThis.history={state:null,replaceState(value){this.state=value}}
 const {api}=await import('./api.js')
 const {allowed,arrived,deleteAccount,endDevice,endSession,handoffLink,logout,nextArrivals,refreshCity,refreshMe,sendLook,start,state,takeHome,ui}=await import('./online.js')
 
@@ -194,6 +197,49 @@ test('a resident whose vehicle arrives is still the same one',async()=>{
  await refreshMe()
  assert(arrived())
  ui.switched=null
+})
+
+test('what the browser keeps belongs to one resident',async()=>{
+ const signInAs=async who=>{globalThis.fetch=async()=>ok(who);await refreshMe();assert.equal(state.me.name,who.name)}
+ const left=()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)].filter(key=>!key.startsWith('welum.warga')).sort()
+ const live=()=>{
+  for(const key of ['welum.economy.v1','welum.hunian.v1','welum.room.v1.B1','welum.room.v1.B1.move','welum.pay.v1.farm.2026-12-27.1','welum.daily.2026-12-27.farm','welum.fm.settings'])localStorage.setItem(key,'{}')
+  localStorage.setItem('welum.tiket.v1',resident.name)
+  for(const key of ['welum.page.v1','welum.ajakan.v1','welum.lastSpawn'])sessionStorage.setItem(key,'1')
+  history.state={welum:{visitor:{name:resident.name}}}
+ }
+ endSession()
+ sessionStorage.removeItem('welum.ganti.v1') // Left by the tests above.
+ await signInAs(resident);live()
+ const all=left()
+ endSession()
+ assert.deepEqual(left(),all,'a logout keeps everything')
+ await signInAs(resident)
+ assert.deepEqual(left(),all,'the same resident finds it again');assert(history.state)
+
+ endSession();await signInAs(other)
+ assert.deepEqual(left(),['welum.fm.settings'],'another resident starts empty');assert.equal(history.state,null)
+
+ // The name was given up by a deletion elsewhere and taken by a newcomer.
+ endSession();await signInAs(resident);live()
+ endSession();await signInAs({...resident,ticket:{departAt:9900000,seat:1},ktw:'WLM-000090'})
+ assert.equal(localStorage.getItem('welum.economy.v1'),null)
+
+ endSession();await signInAs(resident);live()
+ globalThis.fetch=async(path,{method})=>ok(method==='GET'?resident:{ok:true})
+ await deleteAccount()
+ assert.deepEqual(left(),['welum.fm.settings'],'a deletion clears it at once');assert.equal(history.state,null)
+ assert.equal(Object.keys(localStorage).length,1,'nor does it remember whose it was')
+})
+
+test('a ticket is still greeted when the development arrival moves its departure',async()=>{
+ globalThis.fetch=async()=>ok({...resident,state:'queued',ktw:null})
+ endSession();await refreshMe()
+ localStorage.setItem('welum.tiket.v1',resident.name)
+ globalThis.fetch=async()=>ok({...resident,ticket:{departAt:600000,seat:3}})
+ await refreshMe()
+ assert.equal(localStorage.getItem('welum.tiket.v1'),resident.name)
+ endSession()
 })
 
 test('polling stops while hidden, resumes on return and never stacks',async t=>{
