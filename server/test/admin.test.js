@@ -96,6 +96,9 @@ describe('who is an admin',()=>{
    expect(await refused.json()).toEqual({error:{code:'not_admin'}})
   }
   expect(asked).toEqual([])
+  const head=await call('/admin',{method:'HEAD'},{...PRODUCTION,ASSETS})
+  expect([head.status,await head.text()]).toEqual([403,''])
+  expect(asked).toEqual([])
   const served=await call('/admin',{headers:{'Cf-Access-Jwt-Assertion':await token()}},{...PRODUCTION,ASSETS})
   expect(served.status).toBe(200)
   expect(served.headers.get('Cache-Control')).toBe('no-store')

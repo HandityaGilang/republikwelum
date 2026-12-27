@@ -39,10 +39,11 @@ function match(method,pathname){
  return null
 }
 
+// A HEAD request finds the GET route: the assets layer would answer it without the route's checks.
 async function handle(request,env){
  if(!['GET','HEAD','OPTIONS'].includes(request.method)&&!sameOrigin(request,env))fail(403,'bad_origin')
  const url=new URL(request.url)
- const found=match(request.method,url.pathname)
+ const found=match(request.method==='HEAD'?'GET':request.method,url.pathname)
  if(!found)return env.ASSETS.fetch(request)
  const {route,params}=found
  const ctx={now:Date.now(),params,url,resident:null,session:null,admin:null}
@@ -67,14 +68,19 @@ async function handle(request,env){
  return route.handler(request,env,ctx)
 }
 
+async function answer(request,env){
+ try{return await handle(request,env)}
+ catch(error){
+  if(error instanceof HttpError)return json({error:{code:error.code}},error.status)
+  console.error(error)
+  return json({error:{code:'server_error'}},500)
+ }
+}
+
 export default {
  async fetch(request,env){
-  try{return await handle(request,env)}
-  catch(error){
-   if(error instanceof HttpError)return json({error:{code:error.code}},error.status)
-   console.error(error)
-   return json({error:{code:'server_error'}},500)
-  }
+  const response=await answer(request,env)
+  return request.method==='HEAD'?new Response(null,response):response
  },
  scheduled(controller,env,context){context.waitUntil(tick(env,Date.now()))}
 }
