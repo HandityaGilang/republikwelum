@@ -16,7 +16,7 @@ const slotOf=id=>SLOTS.find(slot=>slot.id===id)
 const KINDS={billboard:'Baliho',venue:'Papan tempat',radio:'Spot radio'}
 const STATUSES={draft:'Draf',active:'Aktif',paused:'Dijeda',ended:'Selesai'}
 const IMAGE={types:['image/jpeg','image/png','image/webp'],kb:400,hint:'JPG, PNG, atau WebP. Rasio 2:1, maksimal 400 KB.'}
-const FILES={billboard:IMAGE,venue:IMAGE,radio:{types:['audio/mpeg'],kb:900,hint:'MP3, maksimal 30 detik dan 900 KB. Kata “iklan” disebut di awal.'}}
+const FILES={billboard:IMAGE,venue:IMAGE,radio:{types:['audio/mpeg'],kb:900,hint:'MP3, maksimal 30 detik dan 900 KB. Sebutkan kata “iklan” di awal spot.'}}
 const SPOT_SECONDS=30
 
 // ---------- Days: WIB days written YYYY-MM-DD; the browser's own time zone never enters ----------
@@ -58,7 +58,7 @@ const MESSAGES={
  creative_not_approved:'Materi ini belum disetujui. Tinjau terlebih dahulu, lalu pasang.',
  placement_has_events:'Penempatan ini sudah selesai tayang dan angkanya tercatat di laporan sehingga tidak bisa dihapus.',
  placement_outside_campaign:'Tanggal ini di luar masa tayang kampanye. Pilih tanggal lain atau ubah dulu masa tayang kampanye.',
- campaign_excludes_placement:'Masih ada penempatan di luar masa tayang baru ini. Hentikan atau hapus lebih dulu, lalu simpan lagi.',
+ campaign_excludes_placement:'Masih ada penempatan di luar masa tayang ini. Hentikan atau hapus dulu, atau pilih tanggal yang mencakupnya.',
  not_found:'Data ini sudah tidak ada. Muat ulang halaman.',
  not_admin:'Sesi Anda sudah berakhir. Muat ulang halaman untuk masuk lagi.',
  offline:'Tidak tersambung ke server atau sesi Anda sudah berakhir. Muat ulang halaman, lalu coba lagi.',
@@ -353,7 +353,7 @@ const sizeOf=bytes=>bytes>=1024*1000?(bytes/1048576).toLocaleString('id-ID',{max
 function uploadCreative(campaign){
  const form=openDialog(h`<h2 id="dlg-judul">Unggah materi</h2><div class="dua materi"><div class="f"><label for="u1">Jenis</label><select id="u1" name="jenis">${Object.entries(KINDS).map(([kind,name])=>h`<option value="${kind}">${name}</option>`)}</select></div>
   <div class="f"><label for="u2">Merek</label><input id="u2" name="merek" maxlength="60" value="${advertiserOf(campaign)}"></div>
-  <div class="f lebar"><span class="lbl" id="u3-lbl">Berkas</span><div class="berkas"><button type="button" id="pilih" aria-labelledby="u3-lbl pilih" aria-describedby="nama-berkas u3-ket">Pilih berkas</button><span id="nama-berkas">Belum ada berkas</span><input type="file" name="berkas" hidden></div><p class="ket" id="u3-ket" data-galat="berkas"></p><p class="ket" data-untuk="billboard venue">Label “Iklan” ditambahkan otomatis oleh game, tidak perlu ada di gambar.</p></div>
+  <div class="f lebar"><span class="lbl" id="u3-lbl">Berkas</span><div class="berkas"><button type="button" id="pilih" aria-labelledby="u3-lbl pilih" aria-describedby="nama-berkas u3-ket">Pilih berkas</button><span id="nama-berkas">Belum ada berkas</span><input type="file" name="berkas" hidden></div><p class="ket" id="u3-ket" data-galat="berkas"></p><p class="ket" data-untuk="billboard venue">Label “Iklan” ditambahkan otomatis oleh game sehingga tidak perlu ada di gambar.</p></div>
   <div class="f"><label for="u5">Judul</label><input id="u5" name="judul" maxlength="80"></div><div class="f"><label for="u6">Tautan tujuan</label><input id="u6" name="tautan" type="url" placeholder="https://"></div>
   <div class="f lebar" data-untuk="billboard venue"><label for="u7">Teks di kartu</label><textarea id="u7" name="teks" rows="2" maxlength="140" aria-describedby="u7-ket"></textarea><p class="ket" id="u7-ket">Muncul saat warga mengetuk papan. Maksimal 140 karakter.</p></div>
   <div class="f" data-untuk="venue"><label for="u8">Warna utama papan</label><input id="u8" name="warna1" type="color" value="#ffffff"></div><div class="f" data-untuk="venue"><label for="u9">Warna aksen papan</label><input id="u9" name="warna2" type="color" value="#161513"></div></div>
@@ -487,7 +487,7 @@ function removePlacement(placement){
   :placement.endsAt<=now?h`<p>Masa tayangnya sudah berakhir. Penempatan ini hanya bisa dihapus bila belum tercatat di laporan.</p>`
   :h`<p>${kind==='radio'?'Spot':'Iklan'} ${who} batal tayang dan slot ${name} tersedia kembali untuk pengiklan lain.</p>`
  const form=openDialog(h`<h2 id="dlg-judul">${act} penempatan ${name}?</h2><div id="akibat" role="alert">${question}</div>
-  ${feet(running?'Biarkan tayang':'Batal',h`<button type="submit" class="hapus">${icon('trash')}${act} penempatan</button>`)}`,async()=>{
+  ${feet(running?'Biarkan tayang':'Batal',h`<button type="submit" class="hapus">${!running&&icon('trash')}${act} penempatan</button>`)}`,async()=>{
    const answer=(title,text,refused)=>{
     $('#dlg-judul').textContent=title
     $('#akibat').textContent=text
