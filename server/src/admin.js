@@ -139,12 +139,17 @@ async function addPlacement(request,env){
  }
 }
 
-// A placement with recorded figures stays: a campaign's report is read through it.
-async function removePlacement(request,env,{params}){
- const {meta}=await env.DB.prepare(`DELETE FROM placements WHERE id=?1
-  AND NOT EXISTS (SELECT 1 FROM ad_events WHERE placement_id=placements.id)
-  AND NOT EXISTS (SELECT 1 FROM ad_daily WHERE placement_id=placements.id)`).bind(params.id).run()
+// A placement with recorded figures stays, because a campaign's report is read through it: a running one
+// ends now instead, which frees its slot. The second statement finds a row only if the first left it.
+async function removePlacement(request,env,{params,now}){
+ const [{meta},{results:[ended]}]=await env.DB.batch([
+  env.DB.prepare(`DELETE FROM placements WHERE id=?1
+   AND NOT EXISTS (SELECT 1 FROM ad_events WHERE placement_id=placements.id)
+   AND NOT EXISTS (SELECT 1 FROM ad_daily WHERE placement_id=placements.id)`).bind(params.id),
+  env.DB.prepare('UPDATE placements SET ends_at=MAX(?2,starts_at+1) WHERE id=?1 AND ends_at>MAX(?2,starts_at+1) RETURNING ends_at').bind(params.id,now)
+ ])
  if(meta.changes)return json({ok:true})
+ if(ended)return json({ended:true,endsAt:ended.ends_at})
  if(await byId(env,'placements',params.id))fail(409,'placement_has_events')
  fail(404,'not_found')
 }

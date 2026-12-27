@@ -244,8 +244,9 @@ In `<PUBLIC_ORIGIN>/admin`:
 6. Copy the report link and send it: `<PUBLIC_ORIGIN>/laporan/<token>`. Anyone with the link can read
    it. The same address plus `.csv` downloads the figures.
 
-A placement that already has figures cannot be deleted: pause the campaign (this stops all its
-placements).
+Deleting a placement that already has figures ends it at once: the slot is free again and the figures stay
+in the report. One that is already over and has figures cannot be deleted. Pausing the campaign stops all
+its placements but keeps their slots taken.
 
 Slots (`shared/slots.js`):
 
