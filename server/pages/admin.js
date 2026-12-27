@@ -1,4 +1,6 @@
 // /admin: advertisers, campaigns, creatives and placements, through /api/admin/*. The list is '#', a campaign is '#<id>'.
+import {SLOTS} from '../../shared/slots.js'
+
 const $=(selector,root=document)=>root.querySelector(selector)
 const main=$('#isi'),dlg=$('#dlg')
 
@@ -10,9 +12,7 @@ const h=(strings,...values)=>new Markup(strings.reduce((text,part,i)=>text+marku
 const icon=name=>h`<svg aria-hidden="true"><use href="${'#i-'+name}"/></svg>`
 
 // ---------- Names ----------
-// Same names as laporan.js. A slot without a name here shows its id.
-const SLOT_NAMES={'billboard-1':['Baliho 1','Kuliner Kulon'],'billboard-2':['Baliho 2','Balai Kota'],'billboard-3':['Baliho 3','Kuliner Wetan'],'billboard-4':['Baliho 4','Bioskop'],'radio-break':['Radio','Jeda tiap tiga lagu']}
-const slotName=id=>Object.hasOwn(SLOT_NAMES,id)?SLOT_NAMES[id]:[id,'']
+const slotOf=id=>SLOTS.find(slot=>slot.id===id)
 const KINDS={billboard:'Baliho',venue:'Papan tempat',radio:'Spot radio'}
 const STATUSES={draft:'Draf',active:'Aktif',paused:'Dijeda',ended:'Selesai'}
 const IMAGE={types:['image/jpeg','image/png','image/webp'],kb:400,hint:'JPG, PNG, atau WebP. Rasio 2:1, maksimal 400 KB.'}
@@ -56,32 +56,59 @@ const MESSAGES={
  wrong_slot_kind:'Materi ini tidak sesuai dengan jenis slotnya. Pilih materi lain.',
  slot_taken:'Slot sudah terisi pada tanggal ini. Pilih slot atau tanggal lain.',
  creative_not_approved:'Materi ini belum disetujui. Tinjau terlebih dahulu, lalu pasang.',
- placement_has_events:'Penempatan ini sudah tercatat di laporan sehingga tidak bisa dihapus. Untuk menghentikannya, ubah status kampanye menjadi Dijeda. Semua penempatan dalam kampanye ini akan ikut berhenti.',
+ placement_has_events:'Penempatan ini sudah selesai tayang dan angkanya tercatat di laporan sehingga tidak bisa dihapus.',
+ placement_outside_campaign:'Tanggal ini di luar masa tayang kampanye. Pilih tanggal lain atau ubah dulu masa tayang kampanye.',
+ campaign_excludes_placement:'Masih ada penempatan di luar masa tayang baru ini. Hentikan atau hapus lebih dulu, lalu simpan lagi.',
  not_found:'Data ini sudah tidak ada. Muat ulang halaman.',
  not_admin:'Sesi Anda sudah berakhir. Muat ulang halaman untuk masuk lagi.',
  offline:'Tidak tersambung ke server atau sesi Anda sudah berakhir. Muat ulang halaman, lalu coba lagi.',
+ timeout:'Server tidak merespons. Periksa koneksi Anda, lalu coba lagi.',
  server:'Server sedang bermasalah. Tunggu sebentar, lalu coba lagi.'
 }
 // The input each code is about.
 const FIELDS={bad_name:'nama',bad_dates:'sampai',bad_brand:'merek',bad_click_url:'tautan',no_file:'berkas',bad_type:'berkas',file_too_large:'berkas',spot_too_long:'berkas',
- unknown_slot:'slot',slot_taken:'slot',unknown_creative:'materi',wrong_slot_kind:'materi',creative_not_approved:'materi',no_advertiser:'pengiklan',unknown_advertiser:'pengiklan',outside_campaign:'sampai'}
+ unknown_slot:'slot',slot_taken:'slot',unknown_creative:'materi',wrong_slot_kind:'materi',creative_not_approved:'materi',no_advertiser:'pengiklan',unknown_advertiser:'pengiklan',outside_campaign:'sampai',placement_outside_campaign:'sampai'}
 
 class Refused extends Error{constructor(code,text){super(code);this.code=code;this.text=text??MESSAGES[code]??MESSAGES.server}}
 
+// 900 KB, the largest file, takes about two and a half minutes at 50 kbit/s; everything else is a few KB.
+const REPLY_MS=60000,UPLOAD_MS=180000
 async function api(method,path,body){
- let response
- try{response=await fetch('/api/admin/'+path,{method,body:body instanceof FormData?body:body&&JSON.stringify(body)})}
- catch{throw new Refused('offline')}
- const data=await response.json().catch(()=>null)
- if(!response.ok||!data)throw new Refused(data?.error?.code??'server')
- return data
+ const upload=body instanceof FormData,abort=new AbortController(),timer=setTimeout(()=>abort.abort(),upload?UPLOAD_MS:REPLY_MS)
+ let response,data
+ try{
+  response=await fetch('/api/admin/'+path,{method,body:upload?body:body&&JSON.stringify(body),signal:abort.signal})
+  data=await response.json()
+ }catch{} // No answer or not JSON: told apart below.
+ clearTimeout(timer)
+ if(response?.ok&&data)return data
+ const code=data?.error?.code??(abort.signal.aborted?'timeout':response?'server':'offline')
+ // unsure: without the API's own refusal, a write may have been stored.
+ throw Object.assign(new Refused(code),{unsure:method!=='GET'&&!(data?.error&&response.status<500)})
 }
 
 let data
 async function load(){
- const names=['advertisers','campaigns','creatives','placements','slots']
+ const names=['advertisers','campaigns','creatives','placements']
  const lists=await Promise.all(names.map(name=>api('GET',name)))
  data=Object.assign({},...lists)
+}
+// Loads the lists after a stored write. A failure here is not the write's: the page says so and never offers the write again.
+async function reload(){
+ try{await load();return true}
+ catch(error){
+  textOf(error)
+  dlg.close()
+  trouble('Perubahan tersimpan','Data terbaru belum bisa dimuat. Tidak perlu menyimpan lagi, cukup muat ulang halaman.')
+  return false
+ }
+}
+let stale=false
+function trouble(title,text){
+ stale=true
+ main.innerHTML=h`<div class="judul"><div><h1 tabindex="-1">${title}</h1><p class="sub">${text}</p><button type="button" id="ulang">Muat ulang</button></div></div>`.text
+ $('#ulang').addEventListener('click',()=>location.reload())
+ $('h1').focus()
 }
 const campaignOf=id=>data.campaigns.find(campaign=>campaign.id===id)
 const advertiserOf=campaign=>data.advertisers.find(advertiser=>advertiser.id===campaign.advertiserId).name
@@ -97,7 +124,7 @@ async function during(button,work){
  button.style.width=button.getBoundingClientRect().width+'px'
  button.disabled=true
  button.textContent='Sebentar…'
- try{await work()}
+ try{return await work()}
  finally{busy=false;button.disabled=false;button.innerHTML=face;button.style.width=''}
 }
 
@@ -159,10 +186,11 @@ function settings(form,saved){
   if(sampai.value!==lastDay(campaign.endsAt))body.endsAt=endOf(sampai.value)
   return body
  }
- const tell=(text='',error=false)=>{
+ const tell=(text='',code)=>{
   note.textContent=text
-  note.classList.toggle('salah-teks',error)
-  for(const input of [mulai,sampai])mark(input,error&&input===sampai&&text===MESSAGES.bad_dates)
+  note.classList.toggle('salah-teks',Boolean(code))
+  mark(mulai,code==='campaign_excludes_placement'&&'startsAt' in changes())
+  mark(sampai,code==='bad_dates'||code==='campaign_excludes_placement'&&'endsAt' in changes())
  }
  const refresh=()=>{
   for(const button of form.querySelectorAll('[data-status]'))button.setAttribute('aria-pressed',button.dataset.status===status)
@@ -174,12 +202,12 @@ function settings(form,saved){
   event.preventDefault()
   if(save.disabled)return
   // An emptied date would reach the API as null, which keeps the old one without a word.
-  if(badPeriod(mulai.value,sampai.value))return tell(MESSAGES.bad_dates,true)
+  if(badPeriod(mulai.value,sampai.value))return tell(MESSAGES.bad_dates,'bad_dates')
   try{
-   await during(save,async()=>{await api('PATCH','campaigns/'+saved().id,changes());await load()})
+   if(!await during(save,async()=>{await api('PATCH','campaigns/'+saved().id,changes());return reload()})||!form.isConnected)return
    showTables(saved())
    tell('Tersimpan.')
-  }catch(error){tell(textOf(error),true)}
+  }catch(error){tell(textOf(error),error.code)}
   refresh()
  })
  refresh()
@@ -209,8 +237,8 @@ function calendar(campaign){
   return end>first&&h`<i class="${holder===campaign?'kita':''}" style="grid-column:${first+1}/${end+1}" title="${name}, ${range(dayOf(placement.startsAt),lastDay(placement.endsAt))}">${name}</i>`
  }
  const labels=Array.from({length:Math.ceil(weeks/every)},(_,i)=>h`<span style="grid-column:${i*every*7+1}/span ${Math.min(every,weeks-i*every)*7}">${shortDay(dayOf(from+i*every*7*DAY_MS))}</span>`)
- const rows=data.slots.flatMap(slot=>{
-  const [name,place]=slotName(slot.id),held=data.placements.filter(placement=>placement.slot===slot.id)
+ const rows=SLOTS.flatMap(slot=>{
+  const {name,place}=slot,held=data.placements.filter(placement=>placement.slot===slot.id)
   const mine=held.filter(placement=>placement.campaignId===campaign.id),others=held.filter(placement=>!mine.includes(placement))
   // One row per own placement, so each has its own delete button.
   return (mine.length?mine:[null]).map((placement,i)=>h`<tr><td><b>${name}</b><span class="sub">${place}</span></td><td class="garis"><div class="pita">${i===0&&others.map(bar)}${placement&&bar(placement)}</div></td>
@@ -234,17 +262,28 @@ function openDialog(content,submit,after){
  $('[data-tutup]',form).addEventListener('click',()=>busy||dlg.close())
  form.addEventListener('submit',async event=>{
   event.preventDefault()
-  if(!button||button.disabled)return
+  if(!button||button.disabled||button.hidden)return // Enter submits through a hidden button too.
   complain(form)
   try{await during(button,submit)}
-  catch(error){complain(form,error)}
+  catch(error){
+   if(!error.unsure)complain(form,error)
+   else{
+    // Sent, but no answer: only the reloaded lists can tell whether it was stored, so it is not sent again from here.
+    button.hidden=true
+    $('.kaki [role=alert]',form).textContent='Jawaban server tidak diterima sehingga perubahan belum pasti tersimpan. Tutup untuk memuat ulang data, lalu periksa sebelum mencoba lagi.'
+    $('[data-tutup]',form).textContent='Tutup'
+    dlg.addEventListener('close',()=>location.reload(),{once:true})
+   }
+  }
   after?.()
  })
- form.addEventListener('input',()=>complain(form))
+ form.addEventListener('input',()=>button?.hidden||complain(form))
  dlg.showModal()
  return form
 }
-// Nothing closes the dialog while its request runs.
+// Nothing closes the dialog while its request runs. Chrome lets a second Escape past the cancel event, and with the
+// button disabled the key press reaches only the document.
+addEventListener('keydown',event=>{if(busy&&event.key==='Escape')event.preventDefault()})
 dlg.addEventListener('cancel',event=>{if(busy)event.preventDefault()})
 dlg.addEventListener('close',()=>{$('audio',dlg)?.pause();dlg.innerHTML=''})
 
@@ -264,7 +303,7 @@ function complain(form,error){
 }
 
 async function done(){
- await load()
+ if(!await reload())return
  dlg.close()
  showTables(campaignOf(Number(location.hash.slice(1))))
 }
@@ -287,9 +326,9 @@ function newCampaign(){
     data.advertisers.push({id:advertiserId,name:pengiklan.value.trim(),contact:kontak.value})
    }
    const {id}=await api('POST','campaigns',{advertiserId,name,startsAt:startOf(mulai.value),endsAt:endOf(sampai.value)})
-   await load()
-   dlg.close()
-   location.hash=id
+   if(await reload())location.hash=id
+   // The lists are missing: only the address changes, so the reload opens the new campaign.
+   else history.replaceState(null,'','#'+id)
   })
  const {nama,pengiklan,kontak,mulai,sampai}=form.elements,hint=$('#k3-ket')
  const known=()=>data.advertisers.find(({name})=>name.toLowerCase()===pengiklan.value.trim().toLowerCase())
@@ -314,7 +353,7 @@ const sizeOf=bytes=>bytes>=1024*1000?(bytes/1048576).toLocaleString('id-ID',{max
 function uploadCreative(campaign){
  const form=openDialog(h`<h2 id="dlg-judul">Unggah materi</h2><div class="dua materi"><div class="f"><label for="u1">Jenis</label><select id="u1" name="jenis">${Object.entries(KINDS).map(([kind,name])=>h`<option value="${kind}">${name}</option>`)}</select></div>
   <div class="f"><label for="u2">Merek</label><input id="u2" name="merek" maxlength="60" value="${advertiserOf(campaign)}"></div>
-  <div class="f lebar"><span class="lbl" id="u3-lbl">Berkas</span><div class="berkas"><button type="button" id="pilih" aria-labelledby="u3-lbl pilih" aria-describedby="nama-berkas u3-ket">Pilih berkas</button><span id="nama-berkas">Belum ada berkas</span><input type="file" name="berkas" hidden></div><p class="ket" id="u3-ket" data-galat="berkas"></p></div>
+  <div class="f lebar"><span class="lbl" id="u3-lbl">Berkas</span><div class="berkas"><button type="button" id="pilih" aria-labelledby="u3-lbl pilih" aria-describedby="nama-berkas u3-ket">Pilih berkas</button><span id="nama-berkas">Belum ada berkas</span><input type="file" name="berkas" hidden></div><p class="ket" id="u3-ket" data-galat="berkas"></p><p class="ket" data-untuk="billboard venue">Label “Iklan” ditambahkan otomatis oleh game, tidak perlu ada di gambar.</p></div>
   <div class="f"><label for="u5">Judul</label><input id="u5" name="judul" maxlength="80"></div><div class="f"><label for="u6">Tautan tujuan</label><input id="u6" name="tautan" type="url" placeholder="https://"></div>
   <div class="f lebar" data-untuk="billboard venue"><label for="u7">Teks di kartu</label><textarea id="u7" name="teks" rows="2" maxlength="140" aria-describedby="u7-ket"></textarea><p class="ket" id="u7-ket">Muncul saat warga mengetuk papan. Maksimal 140 karakter.</p></div>
   <div class="f" data-untuk="venue"><label for="u8">Warna utama papan</label><input id="u8" name="warna1" type="color" value="#ffffff"></div><div class="f" data-untuk="venue"><label for="u9">Warna aksen papan</label><input id="u9" name="warna2" type="color" value="#161513"></div></div>
@@ -390,8 +429,9 @@ function addPlacement(campaign){
  const first=dayOf(campaign.startsAt),last=lastDay(campaign.endsAt)
  // Who holds the slot on these dates. The database decides; this shows it before the click.
  const holder=(slot,from,to)=>data.placements.find(placement=>placement.slot===slot&&placement.startsAt<to&&placement.endsAt>from)
- const start=(data.slots.find(slot=>approved(slot.kind).length&&!holder(slot.id,campaign.startsAt,campaign.endsAt))??data.slots.find(slot=>approved(slot.kind).length)??data.slots[0]).id
- const form=openDialog(h`<h2 id="dlg-judul">Tambah penempatan</h2><div class="dua"><div class="f lebar"><label for="t1">Slot</label><select id="t1" name="slot" aria-describedby="t1-ket">${data.slots.map(({id})=>{const [name,place]=slotName(id);return h`<option value="${id}" ${id===start&&'selected'}>${name}${place&&', '+(id.startsWith('radio')?place.toLowerCase():place)}</option>`})}</select><p class="ket" id="t1-ket" role="status"></p></div>
+ const start=(SLOTS.find(slot=>approved(slot.kind).length&&!holder(slot.id,campaign.startsAt,campaign.endsAt))??SLOTS.find(slot=>approved(slot.kind).length)??SLOTS[0]).id
+ const form=openDialog(h`<h2 id="dlg-judul">Tambah penempatan</h2><div class="dua"><div class="f lebar"><label for="t1">Slot</label><select id="t1" name="slot" aria-describedby="t1-ket t1-catatan">${SLOTS.map(({id,kind,name,place})=>h`<option value="${id}" ${id===start&&'selected'}>${name}, ${kind==='radio'?place.toLowerCase():place}</option>`)}</select><p class="ket" id="t1-ket" role="status"></p>
+   <div class="catatan-slot" id="t1-catatan">${SLOTS.map(({id,note})=>note&&h`<p class="sub" data-slot="${id}">${note}</p>`)}</div></div>
   <div class="f lebar"><label for="t3">Materi</label><select id="t3" name="materi" aria-describedby="t3-ket"></select><p class="ket" id="t3-ket"></p></div>
   <div class="f"><label for="t4">Mulai tayang</label><input id="t4" name="mulai" type="date" value="${first}" min="${first}" max="${last}"></div><div class="f"><label for="t5">Hari terakhir tayang</label><input id="t5" name="sampai" type="date" value="${last}" min="${first}" max="${last}"></div></div>
   ${feet('Batal',h`<button type="submit" class="utama">Pasang di slot ini</button>`)}`,async()=>{
@@ -411,19 +451,21 @@ function addPlacement(campaign){
  const {slot,materi,mulai,sampai}=form.elements,hint=$('#t1-ket'),button=$('[type=submit]',form)
  let taken=false
  const fill=()=>{
-  const usable=approved(data.slots.find(({id})=>id===slot.value).kind)
+  const usable=approved(slotOf(slot.value).kind)
   materi.innerHTML=h`${usable.map(creative=>h`<option value="${creative.id}">${creative.kind==='radio'?'Radio':KINDS[creative.kind]}: ${titleOf(creative)}</option>`)}`.text
   materi.disabled=!usable.length
+  for(const note of form.querySelectorAll('.catatan-slot p'))note.classList.toggle('tampak',note.dataset.slot===slot.value)
   $('#t3-ket').textContent=usable.length?'Hanya materi yang sudah disetujui.':'Belum ada materi yang disetujui untuk jenis slot ini. Setujui di bagian Materi.'
  }
  const check=()=>{
   const from=startOf(mulai.value),to=endOf(sampai.value),other=holder(slot.value,from,to)
   let text=to>from?'Tersedia sepanjang tanggal tayang ini.':''
   if(other){
+   // A stopped placement ends within a day, and a new one starts on a whole day: the day after is the first free one.
    let free=other.endsAt
    for(let next;(next=data.placements.find(placement=>placement.slot===slot.value&&placement.startsAt<=free&&placement.endsAt>free));)free=next.endsAt
-   const who=advertiserOf(campaignOf(other.campaignId))
-   text=`Dipakai ${who} ${other.startsAt>from?'mulai '+dayMonth(dayOf(other.startsAt)):'sampai '+dayMonth(lastDay(other.endsAt))}. Pilih slot lain`+(free<campaign.endsAt?` atau mulai ${dayMonth(dayOf(free))}.`:'.')
+   const who=advertiserOf(campaignOf(other.campaignId)),day=dayOf(free+DAY_MS-1)
+   text=`Dipakai ${who} ${other.startsAt>from?'mulai '+dayMonth(dayOf(other.startsAt)):'sampai '+dayMonth(lastDay(other.endsAt))}. Pilih slot lain`+(day<=last?` atau mulai ${dayMonth(day)}.`:'.')
   }else if(taken)text=MESSAGES.slot_taken
   const refused=Boolean(other)||taken
   hint.textContent=text
@@ -437,21 +479,33 @@ function addPlacement(campaign){
  check()
 }
 
+// Only the server knows whether a placement has figures, so the question names both outcomes and the answer says which it was.
 function removePlacement(placement){
- const [name]=slotName(placement.slot),who=advertiserOf(campaignOf(placement.campaignId)),radio=placement.slot.startsWith('radio')
- const form=openDialog(h`<h2 id="dlg-judul">Hapus penempatan ${name}?</h2><p id="akibat" role="alert">${radio?`Spot ${who} langsung berhenti diputar`:`Iklan ${who} langsung berhenti tayang`}, dan slot ${name} terbuka lagi untuk pengiklan lain.</p>
-  ${feet('Biarkan tayang',h`<button type="submit" class="hapus">${icon('trash')}Hapus penempatan</button>`)}`,async()=>{
-   try{await api('DELETE','placements/'+placement.id)}
-   catch(error){
-    if(error.code!=='placement_has_events')throw error
-    $('#dlg-judul').textContent=`Penempatan ${name} tidak bisa dihapus`
-    $('#akibat').textContent=error.text
-    $('#akibat').className='salah-teks'
+ const {name,kind}=slotOf(placement.slot),who=advertiserOf(campaignOf(placement.campaignId)),now=Date.now()
+ const running=placement.startsAt<=now&&placement.endsAt>now,act=running?'Hentikan':'Hapus'
+ const question=running?h`<p>${kind==='radio'?`Spot ${who} langsung berhenti diputar.`:`Iklan ${who} langsung berhenti tayang.`}</p><ul class="syarat"><li>Bila sudah tercatat di laporan, penempatan dihentikan dan angkanya tetap tersimpan.</li><li>Bila belum tercatat, penempatan dihapus.</li></ul>`
+  :placement.endsAt<=now?h`<p>Masa tayangnya sudah berakhir. Penempatan ini hanya bisa dihapus bila belum tercatat di laporan.</p>`
+  :h`<p>${kind==='radio'?'Spot':'Iklan'} ${who} batal tayang dan slot ${name} tersedia kembali untuk pengiklan lain.</p>`
+ const form=openDialog(h`<h2 id="dlg-judul">${act} penempatan ${name}?</h2><div id="akibat" role="alert">${question}</div>
+  ${feet(running?'Biarkan tayang':'Batal',h`<button type="submit" class="hapus">${icon('trash')}${act} penempatan</button>`)}`,async()=>{
+   const answer=(title,text,refused)=>{
+    $('#dlg-judul').textContent=title
+    $('#akibat').textContent=text
+    $('#akibat').classList.toggle('salah-teks',Boolean(refused))
     $('[type=submit]',form).hidden=true
     $('[data-tutup]',form).textContent='Tutup'
-    return
+    $('[data-tutup]',form).focus()
    }
-   await done()
+   let result
+   try{result=await api('DELETE','placements/'+placement.id)}
+   catch(error){
+    if(error.code!=='placement_has_events')throw error
+    return answer(`Penempatan ${name} tidak bisa dihapus`,error.text,true)
+   }
+   if(!await reload())return
+   showTables(campaignOf(placement.campaignId))
+   if(result.ended)answer(`Penempatan ${name} dihentikan`,`Angkanya tetap tersimpan di laporan. Slot ini tersedia kembali mulai ${dayMonth(dayOf(result.endsAt+DAY_MS-1))}.`)
+   else answer(`Penempatan ${name} dihapus`,'Tidak ada angka yang tercatat. Slot ini tersedia kembali untuk pengiklan lain.')
   })
 }
 
@@ -465,11 +519,10 @@ function render(){
 async function start(){
  try{await load()}
  catch(error){
-  main.innerHTML=h`<div class="judul"><div><h1>Data belum bisa dimuat</h1><p class="sub">${textOf(error)}</p><button type="button" id="ulang">Muat ulang</button></div></div>`.text
-  $('#ulang').addEventListener('click',()=>location.reload())
-  return
+  return trouble('Data belum bisa dimuat',textOf(error))
  }
- addEventListener('hashchange',()=>{render();$('h1').focus({preventScroll:true})})
+ // Never the old lists after a write they do not show.
+ addEventListener('hashchange',()=>{if(stale)return location.reload();render();$('h1').focus({preventScroll:true})})
  render()
 }
 start()

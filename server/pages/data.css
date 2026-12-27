@@ -52,6 +52,10 @@
 .n .salah-teks { color: var(--alarm); font-weight: 600; }
 .n .atur .ket { min-height: 44px; align-content: center; }
 .n .lebar { grid-column: 1 / -1; }
+/* Every slot's note lies in one cell, so the form keeps its height when the slot changes (not on a phone, where the gap would be half a screen). */
+.n .catatan-slot { display: grid; }
+.n .catatan-slot p { grid-area: 1 / 1; visibility: hidden; }
+.n .catatan-slot .tampak { visibility: visible; }
 .n .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
 
 /* One of several: a row of buttons, the chosen one filled. The template draws these as text tabs; here an action
@@ -134,8 +138,10 @@
 .n .dlg > form > * + * { margin-top: 20px !important; }
 .n .dlg .kepala { margin-bottom: 0; }
 /* The form keeps the height of its longest kind, so changing Jenis never moves the buttons under it. */
-.n .dlg .materi { align-content: start; min-height: 558px; }
-.n .dlg .kaki { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.n .dlg .materi { align-content: start; min-height: 594px; }
+/* The buttons stay in view when the form is taller than the window; the foot covers the dialog's own bottom padding. */
+.n .dlg { scroll-padding-bottom: 100px; }
+.n .dlg .kaki { display: flex; justify-content: flex-end; align-items: center; gap: 12px; position: sticky; bottom: -28px; margin-bottom: -28px; padding-bottom: 28px; background: var(--paper); box-shadow: 0 -12px var(--paper); }
 .n .dlg .kaki .ket { flex: 1; padding-right: 8px; line-height: 1.4; }
 :root .n .dlg h3 { font-size: 18px; }
 .n .syarat + .sub { margin-top: 12px; }
@@ -150,7 +156,7 @@
 :root .n .syarat { padding-left: 20px; margin: 16px 0 0; display: grid; gap: 8px; color: var(--ink-2); }
 
 @media (min-width: 1700px) {
-  .n .dlg .materi { min-height: 570px; }
+  .n .dlg .materi { min-height: 607px; }
   :root .n, :root .n :is(button, input:not([type=radio]), select) { font-size: 17px; }
   .n .hal { padding: 0 56px 56px; }
 }
@@ -165,6 +171,11 @@
   :root .n h1 { font-size: 30px; }
   .n .mast a b { font-size: 24px; }
   .n .ringkas, .n .def, .n .dua { grid-template-columns: minmax(0, 1fr); }
+  /* No room for a message or a second long button beside the first: each takes a line of its own. */
+  .n .dlg .kaki { flex-wrap: wrap; }
+  .n .dlg .kaki .ket { flex: 1 0 100%; padding-right: 0; }
+  .n .dlg .kaki .ket:empty { display: none; }
+  .n .catatan-slot p:not(.tampak) { display: none; }
   .n .besar { font-size: 48px; }
   .n .besar small { display: block; margin: 8px 0 0; }
   .n .kunci { display: grid; }
