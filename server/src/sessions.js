@@ -61,9 +61,16 @@ const gone=()=>json({ok:true},200,{'Set-Cookie':clearedCookie()})
 
 export const routes=[
  // No auth: a browser whose session has already ended still gets its cookie cleared.
- {method:'POST',path:'/api/logout',handler:async(request,env)=>{
+ // Open links go too: this session may have made a handoff link.
+ {method:'POST',path:'/api/logout',handler:async(request,env,{now})=>{
   const token=cookieToken(request)
-  if(token)await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?1').bind(await hashToken(token)).run()
+  if(!token)return gone()
+  const hash=await hashToken(token)
+  await env.DB.batch([
+   env.DB.prepare(`UPDATE login_links SET used_at=?2 WHERE used_at IS NULL
+    AND igsid=(SELECT r.igsid FROM sessions s JOIN residents r ON r.id=s.resident_id WHERE s.token_hash=?1)`).bind(hash,now),
+   env.DB.prepare('DELETE FROM sessions WHERE token_hash=?1').bind(hash)
+  ])
   return gone()
  }},
  {method:'GET',path:'/api/me/sessions',auth:'session',handler:async(request,env,{resident,session})=>{

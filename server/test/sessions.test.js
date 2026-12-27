@@ -120,6 +120,17 @@ describe('routes',()=>{
   expect((await call('GET','/api/me/sessions',token)).status).toBe(401)
   expect((await call('GET','/api/me/sessions',other)).status).toBe(200)
  })
+ it('logout cancels a link still open for that resident, and for nobody else',async()=>{
+  await resident(19);await resident(20)
+  const token=await signIn(19),stranger=await signIn(20)
+  const link=async token=>new URL((await (await call('POST','/api/me/handoff',token)).json()).url).searchParams.get('t')
+  const mine=await link(token),other=await link(stranger)
+  await call('POST','/api/logout','0'.repeat(64))
+  expect(await peekLink(db,mine,Date.now())).not.toBeNull()
+  await call('POST','/api/logout',token)
+  expect(await peekLink(db,mine,Date.now())).toBeNull()
+  expect(await peekLink(db,other,Date.now())).not.toBeNull()
+ })
  it('log out everywhere removes every session and any link still open',async()=>{
   await resident(11);await resident(12)
   const token=await signIn(11),other=await signIn(11),stranger=await signIn(12)
