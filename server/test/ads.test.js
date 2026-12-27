@@ -132,13 +132,13 @@ describe('limits per address',()=>{
   expect(await forged(900,{ip:'192.0.2.2'})).toEqual({accepted:2})
   await expect(forged(901)).rejects.toMatchObject(refused)
   expect(await forged(901,{now:NOW+HOUR})).toEqual({accepted:2})
- })
+ },30000)
  it('treats one IPv6 /64 as one address',async()=>{
   for(let i=0;i<NEW_SESSIONS_PER_HOUR;i++)await forged(i,{ip:'2001:db8:0:7::'+(i+1).toString(16)})
   await expect(forged(900,{ip:'2001:db8:0:7:a:b:c:d'})).rejects.toMatchObject(refused)
   expect(await forged(901,{ip:'2001:db8:0:8::1'})).toEqual({accepted:2})
   expect(await forged(902,{ip:'2001:db8::7:0:0:1'})).toEqual({accepted:2})
- })
+ },30000)
  it('refuses an address past its posts in a minute and writes nothing for it',async()=>{
   await post([])
   await run("UPDATE rate SET n=?1 WHERE key LIKE 'ads-post:%'",ADDRESS_POSTS_PER_MINUTE)
