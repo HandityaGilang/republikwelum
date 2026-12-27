@@ -113,6 +113,12 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   const head='<div><h2 tabindex="-1">'+title+'</h2><p class="lead">'+lead+'</p></div>'
   if(!handle())await refreshCity()
   if(state.me)return
+  if(!handle()&&state.city){
+   // The city answers but names no account to write to: moving in is not open yet.
+   dialog(head+'<p class="lead"><b>Pendaftaran warga belum dibuka.</b> Sementara itu, kamu sudah bisa melihat-lihat kota.</p><button class="act" id="later">Lihat kota dulu</button>')
+   on('later',()=>popup.close())
+   return
+  }
   if(!handle()){
    dialog(head+'<p class="lead err" role="alert">Koneksi ke kota sedang terputus, jadi DM Instagram belum bisa dibuka dari sini.</p><button class="act" id="retry">Coba lagi</button>')
    on('retry',()=>moveIn(name))
