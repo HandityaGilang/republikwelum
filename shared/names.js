@@ -13,8 +13,8 @@ export function nameKey(name) {
   return cleanName(name).toLowerCase();
 }
 
-// Without separators, so that "Admin." and "Bapak_Negara" are still the reserved names.
-const reservedKey = (name) => nameKey(name).replace(/[ ._]/g, '');
+// Without separators or accents, so that "Admin.", "Bapak_Negara" and "Ádmin" are still the reserved names.
+const reservedKey = (name) => nameKey(name).normalize('NFD').replace(/[ ._]|\p{M}/gu, '');
 
 export function nameProblem(raw, blocklist = BLOCKLIST) {
   if (typeof raw !== 'string') return 'name_invalid';

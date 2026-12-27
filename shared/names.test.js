@@ -18,7 +18,7 @@ test('refused names', () => {
 });
 
 test('a reserved name is refused however it is separated', () => {
-  for (const name of ['Admin.', 'ADMIN_', 'A.d m_i n', 'Bapak_Negara', 'BapakNegara', 'Rara Rasa.', 'Dimas.Frekuensi']) {
+  for (const name of ['Admin.', 'ADMIN_', 'A.d m_i n', 'Bapak_Negara', 'BapakNegara', 'Rara Rasa.', 'Dimas.Frekuensi', '\u00c1dmin', 'Adm\u00efn', 'W\u00e9lum']) {
     assert.equal(nameProblem(name), 'name_invalid', name);
   }
 });
