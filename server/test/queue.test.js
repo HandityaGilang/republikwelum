@@ -17,7 +17,7 @@ beforeEach(async()=>{
  await db.batch(['DELETE FROM residents','DELETE FROM login_links','DELETE FROM news',"UPDATE counters SET value=0 WHERE key='ktw'"].map(sql=>db.prepare(sql)))
 })
 
-const post=(path,body)=>worker.fetch(new Request(env.PUBLIC_ORIGIN+path,{method:'POST',headers:{Origin:env.PUBLIC_ORIGIN},body:body&&JSON.stringify(body)}),env,createExecutionContext())
+const post=(path,body,vars={})=>worker.fetch(new Request(env.PUBLIC_ORIGIN+path,{method:'POST',headers:{Origin:env.PUBLIC_ORIGIN},body:body&&JSON.stringify(body)}),{...env,...vars},createExecutionContext())
 async function register(i){
  const {token}=await createLink(db,{igsid:'ig'+i,now:clock})
  return post('/api/entry/register',{token,name:'Warga '+i,birthDate:'1995-04-03',consent:true})
@@ -66,6 +66,26 @@ describe('arrivals',()=>{
   expect(await arrived()).toEqual([1,2,3].map(n=>({ktw:n,arrived_at:arriveAt,seat:n})))
   expect(await processArrivals(db,arriveAt+STEP)).toBe(0)
   expect(await all('SELECT at,kind FROM news')).toEqual([{at:arriveAt,kind:'arrival'}])
+ })
+ it('a late run numbers several departures in order, with one news item each',async()=>{
+  for(let i=0;i<4;i++)await register(i)
+  // The later somebody registered, the earlier they leave; two share the first departure.
+  const first=nextDeparture(NOW)
+  for(const [i,departure,seat] of [[0,2,1],[1,1,1],[2,0,2],[3,0,1]])
+   await db.prepare("UPDATE tickets SET depart_at=?2,arrive_at=?3,seat=?4 WHERE resident_id=(SELECT id FROM residents WHERE igsid=?1)")
+    .bind('ig'+i,first+departure*STEP,first+departure*STEP+300000,seat).run()
+  expect(await processArrivals(db,first+2*STEP+300000)).toBe(4)
+  const at=[0,0,1,2].map(departure=>first+departure*STEP+300000)
+  expect(await all('SELECT igsid,arrived_at FROM residents ORDER BY ktw')).toEqual(['ig3','ig2','ig1','ig0'].map((igsid,i)=>({igsid,arrived_at:at[i]})))
+  const news=await all('SELECT at,text FROM news ORDER BY id')
+  expect(news.map(item=>item.at)).toEqual([at[0],at[2],at[3]])
+  // How many arrived, then the population after them.
+  expect(news.map(item=>item.text.match(/\d+/g))).toEqual([['2','2'],['1','3'],['1','4']])
+ })
+ it('the development route does not exist outside development',async()=>{
+  await register(0)
+  for(const ENVIRONMENT of ['production','',undefined])expect((await post('/api/dev/arrive',undefined,{ENVIRONMENT})).status).toBe(404)
+  expect(await arrived()).toEqual([])
  })
  it('never reuses the number of a deleted resident',async()=>{
   await register(0);await register(1)

@@ -143,6 +143,7 @@ describe('creatives',()=>{
   const made=await creative(id)
   const served=await call(made.file.replace('/ads/file/','/api/admin/files/'))
   expect(served.headers.get('Content-Type')).toBe('image/png')
+  expect(served.headers.get('X-Content-Type-Options')).toBe('nosniff')
   expect((await served.arrayBuffer()).byteLength).toBe(10)
  })
  it('lists uploaded creatives newest first, with whether each is approved',async()=>{
@@ -160,6 +161,7 @@ describe('creatives',()=>{
   const {id}=await campaign()
   const refused=[
    await creative(id,{},{type:'image/gif',size:10}),
+   await creative(id,{},{type:'image/svg+xml',size:10}),
    await creative(id,{},{type:'audio/mpeg',size:10}),
    await creative(id,{kind:'radio'},image),
    await creative(id,{},{type:'image/png',size:400*1024+1}),

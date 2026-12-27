@@ -100,6 +100,15 @@ describe('report',()=>{
   ])expect(await counts(...posts),JSON.stringify(posts)).toEqual({impressions:1,undetermined:0})
   expect(await counts(['unmeasured'])).toEqual({impressions:1,undetermined:1})
  })
+ it('keeps the page whose address holds the token out of caches and referrers',async()=>{
+  const ASSETS={fetch:async()=>new Response('<p>laporan</p>',{headers:{'Cache-Control':'public, max-age=60'}})}
+  for(const method of ['GET','HEAD']){
+   const response=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/laporan/'+TOKEN,{method}),{...env,ASSETS},createExecutionContext())
+   expect(response.status).toBe(200)
+   expect(response.headers.get('Cache-Control')).toBe('no-store')
+   expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
+  }
+ })
  it('is 404 for an unknown token',async()=>{
   expect(await reportData(env.DB,'c'.repeat(64),SECOND)).toBe(null)
   expect((await get('/api/report/'+'c'.repeat(64))).status).toBe(404)

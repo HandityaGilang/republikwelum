@@ -46,6 +46,7 @@ describe('active placements',()=>{
   const response=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/ads/file/1'),env,createExecutionContext())
   expect(response.status).toBe(200)
   expect(response.headers.get('Content-Type')).toBe('image/png')
+  expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
   expect(response.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable')
   expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([0x89,0x50,0x4e,0x47])
   const missing=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/ads/file/99'),env,createExecutionContext())

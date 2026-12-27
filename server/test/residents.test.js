@@ -15,8 +15,8 @@ beforeEach(async()=>{
  await db.batch(['DELETE FROM residents','DELETE FROM login_links','DELETE FROM news','DELETE FROM rate',"UPDATE counters SET value=0 WHERE key='ktw'"].map(sql=>db.prepare(sql)))
 })
 
-async function call(method,path,{body,cookie}={}){
- const response=await worker.fetch(new Request(env.PUBLIC_ORIGIN+path,{method,headers:{Origin:env.PUBLIC_ORIGIN,...cookie&&{Cookie:cookie}},body:body&&JSON.stringify(body)}),env,createExecutionContext())
+async function call(method,path,{body,cookie,vars}={}){
+ const response=await worker.fetch(new Request(env.PUBLIC_ORIGIN+path,{method,headers:{Origin:env.PUBLIC_ORIGIN,...cookie&&{Cookie:cookie}},body:body&&JSON.stringify(body)}),{...env,...vars},createExecutionContext())
  const set=response.headers.get('Set-Cookie')
  return {status:response.status,body:await response.json(),set,cookie:set?.split(';')[0]}
 }
@@ -47,6 +47,16 @@ describe('entry',()=>{
   expect(answer.body).toEqual({state:'register',minAge:18})
   expect(answer.set).toBeNull()
   expect(await peekLink(db,token,clock)).not.toBeNull()
+ })
+ it('asks for 18 years when the setting cannot be read',async()=>{
+  const token=await link('ig-a')
+  for(const MIN_AGE of ['delapan belas','',undefined]){
+   const vars={MIN_AGE}
+   expect((await call('POST','/api/entry/open',{body:{token},vars})).body.minAge).toBe(18)
+   const answer=await call('POST','/api/entry/register',{...form(token,{birthDate:'2009-06-01'}),vars})
+   expect([answer.status,answer.body.error.code]).toEqual([422,'under_age'])
+  }
+  expect(await count('residents')).toBe(0)
  })
  it('refuses a bad form, storing nothing and leaving the link usable',async()=>{
   await enter('ig-other','Siti Aminah')
