@@ -215,6 +215,14 @@ describe('placements',()=>{
   expect((await place(999,1,2)).status).toBe(422)
   expect((await place(creativeId,2,2)).status).toBe(422)
  })
+ // An old tab still posts events for the deleted id: they must not reach the next brand.
+ it('never gives the id of a deleted placement to a later one',async()=>{
+  const {id}=await campaign()
+  const creativeId=await approved(id)
+  const first=await place(creativeId,1000,2000)
+  expect((await send('DELETE','/api/admin/placements/'+first.id)).status).toBe(200)
+  expect((await place(creativeId,1000,2000)).id).toBeGreaterThan(first.id)
+ })
  it('refuses a placement outside its campaign, and campaign dates that would leave one outside',async()=>{
   const {id}=await campaign()
   const creativeId=await approved(id)
