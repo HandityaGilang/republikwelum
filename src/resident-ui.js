@@ -115,7 +115,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   if(state.me)return
   if(!handle()&&state.city){
    // The city answers but names no account to write to: moving in is not open yet.
-   dialog(head+'<p class="lead"><b>Pendaftaran warga belum dibuka.</b> Sementara itu, kamu sudah bisa melihat-lihat kota.</p><button class="act" id="later">Lihat kota dulu</button>')
+   dialog('<div><h2 tabindex="-1">Pendaftaran warga belum dibuka</h2><p class="lead">Nanti kamu bisa punya kartu warga, hunian, dan avatar sendiri. Semuanya gratis. Sambil menunggu, kota sudah bisa kamu jelajahi.</p></div><button class="act" id="later">Keliling kota dulu</button>')
    on('later',()=>popup.close())
    return
   }
