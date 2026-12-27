@@ -2,7 +2,7 @@ import {env} from 'cloudflare:workers'
 import {createExecutionContext} from 'cloudflare:test'
 import {describe,it,expect,beforeEach} from 'vitest'
 import worker from '../src/index.js'
-import {routes,activePlacements,rollup,wibDay} from '../src/ads.js'
+import {routes,activePlacements,rollup,wibDay,NEW_SESSIONS_PER_HOUR,ADDRESS_POSTS_PER_MINUTE} from '../src/ads.js'
 
 const NOW=Date.parse('2027-03-10T05:00:00Z')
 const DAY=86400000
@@ -31,8 +31,8 @@ beforeEach(async()=>{
 
 const SESSION='sesi-halaman-000001'
 const route=(method,path)=>routes.find(r=>r.method===method&&r.path===path)
-async function post(events,{session=SESSION,now=NOW,agent='Mozilla/5.0',body}={}){
- const request=new Request(env.PUBLIC_ORIGIN+'/api/ads/events',{method:'POST',headers:{'User-Agent':agent},body:body??JSON.stringify({session,events})})
+async function post(events,{session=SESSION,now=NOW,agent='Mozilla/5.0',ip='192.0.2.1',body}={}){
+ const request=new Request(env.PUBLIC_ORIGIN+'/api/ads/events',{method:'POST',headers:{'User-Agent':agent,'CF-Connecting-IP':ip},body:body??JSON.stringify({session,events})})
  const response=await route('POST','/api/ads/events').handler(request,env,{now})
  return response.json()
 }
@@ -111,6 +111,55 @@ describe('event intake',()=>{
  })
 })
 
+describe('limits per address',()=>{
+ const HOUR=3600000
+ const forged=(i,options)=>post([{p:1,k:'viewable'},{p:1,k:'click'}],{session:'sesi-karangan-'+String(i).padStart(6,'0'),...options})
+ const refused={status:429,code:'slow_down'}
+ const clicks=async()=>(await rows("SELECT COUNT(*) AS n FROM ad_events WHERE kind='click'"))[0].n
+
+ it('stops counting invented sessions from one address, cron or no cron, until the next hour',async()=>{
+  let taken=0
+  for(let i=0;i<NEW_SESSIONS_PER_HOUR+20;i++){
+   const now=NOW+i*1000
+   if(i%30===0)await rollup(env.DB,now)
+   await forged(i,{now}).then(()=>taken++,error=>expect(error).toMatchObject(refused))
+  }
+  expect(taken).toBe(NEW_SESSIONS_PER_HOUR)
+  expect(await clicks()).toBe(NEW_SESSIONS_PER_HOUR)
+  // A page already counted goes on; another address has a limit of its own.
+  expect(await post([{p:1,k:'played'}],{session:'sesi-karangan-000000'})).toEqual({accepted:1})
+  expect(await forged(900,{ip:'192.0.2.2'})).toEqual({accepted:2})
+  await expect(forged(901)).rejects.toMatchObject(refused)
+  expect(await forged(901,{now:NOW+HOUR})).toEqual({accepted:2})
+ })
+ it('treats one IPv6 /64 as one address',async()=>{
+  for(let i=0;i<NEW_SESSIONS_PER_HOUR;i++)await forged(i,{ip:'2001:db8:0:7::'+(i+1).toString(16)})
+  await expect(forged(900,{ip:'2001:db8:0:7:a:b:c:d'})).rejects.toMatchObject(refused)
+  expect(await forged(901,{ip:'2001:db8:0:8::1'})).toEqual({accepted:2})
+  expect(await forged(902,{ip:'2001:db8::7:0:0:1'})).toEqual({accepted:2})
+ })
+ it('refuses an address past its posts in a minute and writes nothing for it',async()=>{
+  await post([])
+  await run("UPDATE rate SET n=?1 WHERE key LIKE 'ads-post:%'",ADDRESS_POSTS_PER_MINUTE)
+  const before=(await rows('SELECT key FROM rate')).length
+  await expect(forged(1)).rejects.toMatchObject(refused)
+  expect(await stored()).toEqual([])
+  expect(await rows('SELECT key FROM rate')).toHaveLength(before)
+  expect(await forged(1,{ip:'192.0.2.2'})).toEqual({accepted:2})
+  expect(await forged(2,{now:NOW+60000})).toEqual({accepted:2})
+ })
+ it('never stores the address itself',async()=>{
+  await forged(1)
+  expect(JSON.stringify([await rows('SELECT * FROM rate'),await rows('SELECT * FROM ad_events')])).not.toContain('192.0.2')
+ })
+ it('refuses a post from another site',async()=>{
+  const from=Origin=>worker.fetch(new Request(env.PUBLIC_ORIGIN+'/api/ads/events',{method:'POST',headers:{'User-Agent':'Mozilla/5.0',...Origin&&{Origin}},
+   body:JSON.stringify({session:SESSION,events:[]})}),env,createExecutionContext())
+  for(const origin of ['https://lain.invalid','null'])expect((await from(origin)).status).toBe(403)
+  for(const origin of [env.PUBLIC_ORIGIN,null])expect((await from(origin)).status).toBe(200)
+ })
+})
+
 describe('roll-up',()=>{
  // NOW is 12:00 WIB, so the oldest kept day starts 90 days back at 00:00 WIB.
  const seed=(at,session,kind)=>run('INSERT INTO ad_events (at,placement_id,session,kind) VALUES (?1,1,?2,?3)',at,session,kind)
@@ -144,7 +193,8 @@ describe('roll-up',()=>{
  it('forgets old rate counters of ad sessions and no others',async()=>{
   await post([])
   await run("INSERT INTO rate (key,bucket,n) VALUES ('other',1,1)")
-  await rollup(env.DB,NOW+2*60000)
+  await post([{p:1,k:'rendered'}])
+  await rollup(env.DB,NOW+60*60000)
   expect(await rows('SELECT key FROM rate')).toEqual([{key:'other'}])
  })
 })

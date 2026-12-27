@@ -1,15 +1,21 @@
 // Brand placements: what is on show now, event intake, creative files and the roll-up.
 // Counting rules: spec S8.3.
 import {fail,json,readJson} from './http.js'
+import {hashToken} from './links.js'
 
 const KINDS=['rendered','viewable','unmeasured','click','played','completed','muted']
 const BOT=/bot|crawler|spider|headless|curl|python-requests/i
 const WIB_MS=7*3600000
 const MINUTE_MS=60000
+const HOUR_MS=3600000
 const DAY_MS=86400000
 const KEPT_DAYS=90
 const MAX_EVENTS=50
 const POSTS_PER_MINUTE=60
+// A page invents its own session, so the address bounds a loop. Carriers put many phones behind one IPv4:
+// room for a new page every minute, all hour, and for each of those 60 pages posting every 15 s with spare.
+export const NEW_SESSIONS_PER_HOUR=60
+export const ADDRESS_POSTS_PER_MINUTE=300
 
 export function wibDay(ms){return new Date(ms+WIB_MS).toISOString().slice(0,10)}
 // The same day as wibDay, computed by the database from ad_events.at.
@@ -24,11 +30,23 @@ export async function activePlacements(db,now){
  return results
 }
 
-async function overLimit(db,session,now){
- const row=await db.prepare(`INSERT INTO rate (key,bucket,n) VALUES (?1,?2,1)
-  ON CONFLICT (key,bucket) DO UPDATE SET n=n+1 RETURNING n`).bind('ads:'+session,Math.floor(now/MINUTE_MS)).first()
- return row.n>POSTS_PER_MINUTE
+// Adds one and gives the new count. Hourly keys must not start with 'ads:' or 'ads-post:' (see rollup).
+async function count(db,key,bucket){
+ return (await db.prepare(`INSERT INTO rate (key,bucket,n) VALUES (?1,?2,1)
+  ON CONFLICT (key,bucket) DO UPDATE SET n=n+1 RETURNING n`).bind(key,bucket).first()).n
 }
+
+// One IPv6 customer holds a whole /64, so its first four groups are the address that counts.
+function network(ip){
+ if(!ip.includes(':'))return ip
+ const [head,tail]=ip.split('::').map(part=>part.split(':').filter(Boolean))
+ const groups=tail?[...head,...Array(Math.max(0,8-head.length-tail.length)).fill('0'),...tail]:head
+ return groups.slice(0,4).join(':')
+}
+
+// A page is new until one of its events is stored for a placement now on show.
+const known=async(db,session,active)=>await db.prepare(`SELECT 1 FROM ad_events
+ WHERE session=?1 AND placement_id IN (SELECT value FROM json_each(?2))`).bind(session,JSON.stringify([...active])).first()!==null
 
 async function receive(request,env,{now}){
  if(BOT.test(request.headers.get('User-Agent')??''))return json({accepted:0})
@@ -37,10 +55,16 @@ async function receive(request,env,{now}){
  if(typeof session!=='string'||session.length<16||session.length>64)fail(422,'bad_session')
  if(!Array.isArray(body.events))fail(422,'bad_events')
  if(body.events.length>MAX_EVENTS)fail(422,'too_many')
- if(await overLimit(env.DB,session,now))return json({accepted:0})
+ // The address goes first: past its limit nothing is written for the session either.
+ const address=await hashToken(network(request.headers.get('CF-Connecting-IP')??'local'))
+ const minute=Math.floor(now/MINUTE_MS)
+ if(await count(env.DB,'ads-post:'+address,minute)>ADDRESS_POSTS_PER_MINUTE)fail(429,'slow_down')
+ if(await count(env.DB,'ads:'+session,minute)>POSTS_PER_MINUTE)return json({accepted:0})
 
  const active=new Set((await activePlacements(env.DB,now)).map(p=>p.id))
  const events=body.events.filter(e=>active.has(e?.p)&&KINDS.includes(e.k))
+ if(events.length&&!await known(env.DB,session,active)
+  &&await count(env.DB,'ads-new:'+address,Math.floor(now/HOUR_MS))>NEW_SESSIONS_PER_HOUR)fail(429,'slow_down')
  const insert=env.DB.prepare('INSERT INTO ad_events (at,placement_id,session,kind) VALUES (?1,?2,?3,?4) ON CONFLICT DO NOTHING')
  // A viewable carries its rendered's time, so the pair never splits across two WIB days.
  const viewable=env.DB.prepare(`INSERT INTO ad_events (at,placement_id,session,kind)
@@ -105,6 +129,7 @@ export async function rollup(db,now){
   add(`SELECT ${SQL_DAY},placement_id,kind,COUNT(*) FROM ad_events WHERE at<?1 GROUP BY 1,2,3`),
   add(`SELECT ${SQL_DAY},placement_id,'sessions',COUNT(DISTINCT session) FROM ad_events WHERE at<?1 GROUP BY 1,2`),
   db.prepare('DELETE FROM ad_events WHERE at<?1').bind(cutoff),
-  db.prepare("DELETE FROM rate WHERE key LIKE 'ads:%' AND bucket<?1").bind(Math.floor(now/MINUTE_MS))
+  db.prepare("DELETE FROM rate WHERE (key LIKE 'ads:%' OR key LIKE 'ads-post:%') AND bucket<?1").bind(Math.floor(now/MINUTE_MS)),
+  db.prepare("DELETE FROM rate WHERE key LIKE 'ads-new:%' AND bucket<?1").bind(Math.floor(now/HOUR_MS))
  ])
 }

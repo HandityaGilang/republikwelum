@@ -261,7 +261,8 @@ Slots (`shared/slots.js`):
 | `venue-kopi-lor` | Kopi Lor, Tugu junction | Small sign: counts as viewable only with the camera fairly close |
 
 The figures follow the IAB/MRC in-game measurement guideline but are **not audited or accredited**.
-Never describe them as accredited.
+Never describe them as accredited. The server limits what one internet address can add in an hour, which
+stops a simple loop; the counts are not audited for invalid traffic, so never promise a brand that they are.
 
 ## 6. Rehearse on your own machine
 
