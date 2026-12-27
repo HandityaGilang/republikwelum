@@ -80,13 +80,13 @@ describe('arrivals',()=>{
   expect(formatKtw(123)).toBe('WLM-000123')
  })
  it('the development route brings the waiting in, again and again',async()=>{
-  for(let i=0;i<2;i++){
-   clock=NOW+i
-   await register(i)
+  // The clock stands still, so everyone lands on the same instant.
+  for(const waiting of [[0],[1],[2,3]]){
+   for(const i of waiting)await register(i)
    const answer=await post('/api/dev/arrive')
-   expect([answer.status,await answer.json()]).toEqual([200,{arrived:1}])
+   expect([answer.status,await answer.json()]).toEqual([200,{arrived:waiting.length}])
   }
-  expect((await arrived()).map(r=>r.ktw)).toEqual([1,2])
+  expect((await arrived()).map(r=>r.ktw)).toEqual([1,2,3,4])
   expect((await all('SELECT MAX(arrive_at) AS at FROM tickets'))[0].at).toBeLessThanOrEqual(clock)
  })
 })

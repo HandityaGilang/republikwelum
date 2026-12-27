@@ -46,9 +46,12 @@ export function formatKtw(n){return 'WLM-'+String(n).padStart(6,'0')}
 
 export const routes=[
  {method:'POST',path:'/api/dev/arrive',auth:'dev',handler:async(request,env,{now})=>{
-  // Every waiting ticket shifts by the same amount, so departures keep their order and seats stay apart.
-  await env.DB.prepare(`UPDATE tickets SET depart_at=depart_at-w.delta,arrive_at=arrive_at-w.delta
-   FROM (SELECT MAX(t.arrive_at)-?1 AS delta FROM tickets t JOIN residents r ON r.id=t.resident_id WHERE r.arrived_at IS NULL) AS w
+  // Every waiting ticket shifts by the same amount, so departures keep their order, and takes a seat past
+  // those of the arrived, whose departure it may now share.
+  await env.DB.prepare(`UPDATE tickets SET depart_at=depart_at-w.delta,arrive_at=arrive_at-w.delta,seat=seat+w.taken
+   FROM (SELECT MAX(t.arrive_at) FILTER (WHERE r.arrived_at IS NULL)-?1 AS delta,
+    COALESCE(MAX(t.seat) FILTER (WHERE r.arrived_at IS NOT NULL),0) AS taken
+    FROM tickets t JOIN residents r ON r.id=t.resident_id) AS w
    WHERE w.delta>0 AND resident_id IN (SELECT id FROM residents WHERE arrived_at IS NULL)`).bind(now).run()
   return json({arrived:await processArrivals(env.DB,now)})
  }}
