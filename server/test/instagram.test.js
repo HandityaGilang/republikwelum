@@ -120,6 +120,15 @@ describe('messages',()=>{
   expect((await sent('cap'))[5]).not.toContain('/masuk?t=')
   expect(await peekLink(env.DB,last,NOW+6)).not.toBeNull()
  })
+ it('takes back a link whose reply Meta refused, and still answers the webhook',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{})
+  override=request=>request.method==='POST'?Response.json({error:{code:2}},{status:500}):null
+  for(let i=0;i<6;i++)expect((await webhook(bodyOf(event('taken',{mid:'m-taken'+i,text:'MASUK'})))).status).toBe(200)
+  expect(await linksOf('taken')).toHaveLength(0)
+  override=null
+  await webhook(bodyOf(event('taken',{mid:'m-taken6',text:'MASUK'})))
+  expect((await sent('taken')).at(-1)).toContain('/masuk?t=')
+ })
  it('answers other text with help, at most once an hour per sender',async()=>{
   expect(await dm('help','m-help0','halo')).toBe('help')
   expect(await dm('help','m-help1','masuk dong',NOW+HOUR-1)).toBe('help')
@@ -308,6 +317,53 @@ describe('polling',()=>{
   await poll(now+1000)
   expect(await sent('both')).toHaveLength(1)
   expect(await linksOf('both')).toHaveLength(1)
+ })
+ // What Meta does with replies, in front of a conversation.
+ const replying=answer=>{const reads=override;override=request=>request.method==='POST'?answer():reads(request)}
+ const refused=()=>Response.json({error:{code:2}},{status:500})
+ const works=async igsid=>peekLink(env.DB,tokenIn((await sent(igsid)).at(-1)).searchParams.get('t'),NOW)
+ it('answers a refused reply on a later pass, once, at no cost to the hourly links',async()=>{
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{})
+  const messages=[from('m-r1','poll4','MASUK',NOW)]
+  conversation('c4',messages)
+  replying(refused)
+  for(let minute=0;minute<7;minute++)await poll(NOW+minute*60000)
+  expect(await sent('poll4')).toHaveLength(0)
+  expect(await linksOf('poll4')).toHaveLength(0)
+  expect(log.mock.calls).toEqual(Array(7).fill(['instagram send failed',500,2]))
+  conversation('c4',messages)
+  for(let minute=7;minute<9;minute++)await poll(NOW+minute*60000)
+  expect(await sent('poll4')).toHaveLength(1)
+  expect(await works('poll4')).toMatchObject({igsid:'poll4'})
+ })
+ it('does the same for a refused help reply',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{})
+  const messages=[from('m-r2','poll5','halo',NOW)]
+  conversation('c5',messages)
+  replying(refused)
+  await poll(NOW)
+  conversation('c5',messages)
+  await poll(NOW+60000)
+  await poll(NOW+120000)
+  expect(await sent('poll5')).toHaveLength(1)
+ })
+ it('gives up on a message that is refused for ten minutes',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{})
+  conversation('c6',[from('m-r3','poll6','MASUK',NOW)])
+  replying(refused)
+  for(const minute of [9,10,11,12])await poll(NOW+minute*60000)
+  expect(graphCalls.filter(request=>request.method==='POST')).toHaveLength(2)
+ })
+ it('does not answer again when Meta may have sent the reply',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{})
+  for(const [i,answer] of [()=>{throw Error('timeout')},()=>new Response('')].entries()){
+   conversation('c7'+i,[from('m-r4'+i,'poll7'+i,'MASUK',NOW)])
+   replying(answer)
+   await poll(NOW)
+   await poll(NOW+60000)
+   expect(graphCalls.filter(request=>request.method==='POST')).toHaveLength(i+1)
+   expect(await linksOf('poll7'+i)).toHaveLength(1)
+  }
  })
  it('leaves a message alone when it is not addressed to the configured account',async()=>{
   vi.spyOn(console,'error').mockImplementation(()=>{})

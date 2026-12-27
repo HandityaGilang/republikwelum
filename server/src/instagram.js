@@ -3,7 +3,7 @@
 // Nothing Meta says about a sender (username, follow status) is stored or logged.
 import {createHmac,timingSafeEqual,createHash} from 'node:crypto'
 import {json,fail,readBody,readJson} from './http.js'
-import {createLink} from './links.js'
+import {createLink,hashToken} from './links.js'
 import {COPY,BUTTON_TITLE} from './bot-copy.js'
 
 const VERSION='v27.0'
@@ -11,6 +11,9 @@ const HOUR_MS=3600000
 const WINDOW_MS=24*HOUR_MS
 // Graph calls per cron tick, replies included, so that one tick stays small.
 const POLL_CALLS=40
+// How long polling keeps answering a message whose reply Meta refuses. Short, so that a sender who can
+// never be answered does not use up those calls all day.
+const RETRY_MS=600000
 // Meta keeps a refreshed token for 60 days and refreshes none younger than a day. Half its life leaves
 // 30 daily retries before the bot would go silent.
 const TOKEN_TRY_MS=WINDOW_MS
@@ -26,6 +29,7 @@ async function claim(db,mid,now){
  const result=await db.prepare('INSERT OR IGNORE INTO dm_seen (mid,seen_at) VALUES (?1,?2)').bind(mid,now).run()
  return result.meta.changes===1
 }
+const release=(db,mid)=>db.prepare('DELETE FROM dm_seen WHERE mid=?1').bind(mid).run()
 const seen=async(db,mid)=>await db.prepare('SELECT 1 FROM dm_seen WHERE mid=?1').bind(mid).first()!==null
 
 const seedHash=env=>sha256(env.IG_ACCESS_TOKEN).toString('hex')
@@ -36,18 +40,18 @@ async function currentToken(env){
  return row?.token??env.IG_ACCESS_TOKEN
 }
 
-// Returns the response body, or null after logging. Neither addresses nor bodies are logged: they hold
-// ids and the token.
+// Returns the response body. After logging: null when Meta refused, undefined when nobody can tell whether
+// it acted. Neither addresses nor bodies are logged: they hold ids and the token.
 async function request(what,url,init){
  try{
   const response=await fetch(url,{...init,signal:AbortSignal.timeout(10000)})
   const body=await response.json().catch(()=>null)
   if(response.ok&&body)return body
   console.error('instagram '+what+' failed',response.status,body?.error?.code)
+  return response.ok?undefined:null
  }catch(error){
   console.error('instagram '+what+' failed',error.name)
  }
- return null
 }
 
 async function graph(env,what,path,init={}){
@@ -78,9 +82,10 @@ export async function refreshToken(env,now){
   .bind(token,now,seconds>0?now+seconds*1000:null,seed).run()
 }
 
-function send(env,igsid,message){
- return graph(env,'send','/me/messages',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({recipient:{id:igsid},message})})
+// False only when Meta answered with an error status: the sender got nothing.
+async function send(env,igsid,message){
+ return await graph(env,'send','/me/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({recipient:{id:igsid},message})})!==null
 }
 
 // Meta failing to answer must not lock people out.
@@ -93,31 +98,30 @@ async function follows(env,igsid){
 
 // One help reply per sender per hour; n holds the time it was sent. The key is hashed so that
 // rate never holds an Instagram id.
+const helpKey=igsid=>'help:'+sha256(igsid).toString('hex')
 async function mayHelp(db,igsid,now){
  const result=await db.prepare(`INSERT OR IGNORE INTO rate (key,bucket,n)
   SELECT ?1,?2,?3 WHERE NOT EXISTS (SELECT 1 FROM rate WHERE key=?1 AND n>?4)`)
-  .bind('help:'+sha256(igsid).toString('hex'),Math.floor(now/HOUR_MS),now,now-HOUR_MS).run()
+  .bind(helpKey(igsid),Math.floor(now/HOUR_MS),now,now-HOUR_MS).run()
  return result.meta.changes===1
 }
 
+// 'unsent' when Meta refused the reply. What the reply used up is then given back: the hour's help, the link.
 async function answer(env,{igsid,text,now}){
  if(text.trim().toUpperCase()!=='MASUK'){
-  if(await mayHelp(env.DB,igsid,now))await send(env,igsid,{text:COPY.help()})
-  return 'help'
+  if(!await mayHelp(env.DB,igsid,now)||await send(env,igsid,{text:COPY.help()}))return 'help'
+  await env.DB.prepare('DELETE FROM rate WHERE key=?1').bind(helpKey(igsid)).run()
+  return 'unsent'
  }
  const required=env.FOLLOW_REQUIRED!=='0'
- if(required&&!await follows(env,igsid)){
-  await send(env,igsid,{text:COPY.followFirst()})
-  return 'follow_first'
- }
+ if(required&&!await follows(env,igsid))return await send(env,igsid,{text:COPY.followFirst()})?'follow_first':'unsent'
  const link=await createLink(env.DB,{igsid,now})
- if(link.limited){
-  await send(env,igsid,{text:COPY.limited()})
-  return 'limited'
- }
- await send(env,igsid,{attachment:{type:'template',payload:{template_type:'button',text:COPY.link({invite:!required}),
+ if(link.limited)return await send(env,igsid,{text:COPY.limited()})?'limited':'unsent'
+ const delivered=await send(env,igsid,{attachment:{type:'template',payload:{template_type:'button',text:COPY.link({invite:!required}),
   buttons:[{type:'web_url',url:env.PUBLIC_ORIGIN+'/masuk?t='+link.token,title:BUTTON_TITLE}]}}})
- return 'link'
+ if(delivered)return 'link'
+ await env.DB.prepare('DELETE FROM login_links WHERE token_hash=?1').bind(await hashToken(link.token)).run()
+ return 'unsent'
 }
 
 export async function handleMessage(env,{igsid,mid,text,now}){
@@ -125,7 +129,7 @@ export async function handleMessage(env,{igsid,mid,text,now}){
  try{return await answer(env,{igsid,text,now})}
  catch(error){
   // Released so that a redelivery can still be answered.
-  await env.DB.prepare('DELETE FROM dm_seen WHERE mid=?1').bind(mid).run()
+  await release(env.DB,mid)
   throw error
  }
 }
@@ -133,7 +137,7 @@ export async function handleMessage(env,{igsid,mid,text,now}){
 // Meta allows a reply for 24 hours; an older message is only marked as handled.
 async function intake(env,{at,...message}){
  if(message.now-at>=WINDOW_MS)await claim(env.DB,message.mid,message.now)
- else await handleMessage(env,message)
+ else return handleMessage(env,message)
 }
 
 function verify(request,env,{url}){
@@ -204,7 +208,12 @@ async function poll(env,now){
    if(from===account||!message.message)await claim(env.DB,item.id,now)
    else if(from&&message.to?.data?.some(to=>to.id===account)){
     calls+=2
-    await intake(env,{igsid:from,mid:item.id,text:message.message,at:millis(message.created_time),now})
+    const at=millis(message.created_time)
+    // The next pass answers it: unlike the webhook, polling sees the message again.
+    if(await intake(env,{igsid:from,mid:item.id,text:message.message,at,now})==='unsent'&&now-at<RETRY_MS){
+     await release(env.DB,item.id)
+     complete=false
+    }
    }else{
     // Not claimed: a wrong IG_ACCOUNT_ID must not mark messages the webhook still has to answer.
     complete=false
