@@ -17,7 +17,21 @@ test('refused names', () => {
   }
 });
 
+test('a reserved name is refused however it is separated', () => {
+  for (const name of ['Admin.', 'ADMIN_', 'A.d m_i n', 'Bapak_Negara', 'BapakNegara', 'Rara Rasa.', 'Dimas.Frekuensi']) {
+    assert.equal(nameProblem(name), 'name_invalid', name);
+  }
+});
+
+test('digits are 0-9 only', () => {
+  // Arabic-Indic and Devanagari one: NFKC folds neither to ASCII.
+  for (const name of ['Budi \u0661', 'Budi \u0967']) {
+    assert.equal(nameProblem(name), 'name_invalid', JSON.stringify(name));
+  }
+});
+
 test('an ordinary name is accepted', () => {
+  assert.equal(nameProblem('Adminah 07'), null);
   assert.equal(nameProblem('Sri_Rejeki.99'), null);
   assert.equal(nameProblem('Andr\u00e9'), null);
 });
