@@ -221,7 +221,7 @@ export async function cleanupDms(db,now){
  ])
 }
 
-// Never throws: arrivals and cleanup run after this in the same cron tick.
+// Never throws: cleanup runs after this in the same cron tick.
 export async function pollConversations(env,now){
  if(env.IG_POLL!=='1')return
  try{await poll(env,now)}

@@ -5,12 +5,12 @@ import {cleanupLinks} from './links.js'
 import {cleanupSessions} from './sessions.js'
 import {cleanupSearches} from './residents.js'
 
-// Each step runs even if an earlier one failed: a broken roll-up must not stop arrivals.
+// Each step runs even if an earlier one failed. Arrivals go before the steps that wait for Meta.
 export async function tick(env,now){
  const steps=[
+  ['arrivals',()=>processArrivals(env.DB,now)],
   ['token',()=>refreshToken(env,now)],
   ['poll',()=>pollConversations(env,now)],
-  ['arrivals',()=>processArrivals(env.DB,now)],
   ['rollup',()=>rollup(env.DB,now)],
   ['links',()=>cleanupLinks(env.DB,now)],
   ['sessions',()=>cleanupSessions(env.DB,now)],
