@@ -11,6 +11,10 @@ const HOUR_MS=3600000
 const WINDOW_MS=24*HOUR_MS
 // Graph calls per cron tick, replies included, so that one tick stays small.
 const POLL_CALLS=40
+// Meta keeps a refreshed token for 60 days and refreshes none younger than a day. Half its life leaves
+// 30 daily retries before the bot would go silent.
+const TOKEN_TRY_MS=WINDOW_MS
+const TOKEN_LEFT_MS=30*WINDOW_MS
 const WEBHOOK_PATH='/webhooks/instagram'
 
 const sha256=text=>createHash('sha256').update(String(text)).digest()
@@ -22,11 +26,19 @@ async function claim(db,mid,now){
 }
 const seen=async(db,mid)=>await db.prepare('SELECT 1 FROM dm_seen WHERE mid=?1').bind(mid).first()!==null
 
-// Returns the response body, or null after logging. Neither paths nor bodies are logged: they hold ids.
-async function graph(env,what,path,init={}){
+const seedHash=env=>sha256(env.IG_ACCESS_TOKEN).toString('hex')
+
+// The refreshed token, or the secret itself until there is one. A changed secret matches no row, so it wins.
+async function currentToken(env){
+ const row=await env.DB.prepare('SELECT token FROM ig_token WHERE seed_hash=?1').bind(seedHash(env)).first()
+ return row?.token??env.IG_ACCESS_TOKEN
+}
+
+// Returns the response body, or null after logging. Neither addresses nor bodies are logged: they hold
+// ids and the token.
+async function request(what,url,init){
  try{
-  const response=await fetch(env.IG_GRAPH_BASE+'/'+VERSION+path,{...init,
-   headers:{...init.headers,Authorization:'Bearer '+env.IG_ACCESS_TOKEN},signal:AbortSignal.timeout(10000)})
+  const response=await fetch(url,{...init,signal:AbortSignal.timeout(10000)})
   const body=await response.json().catch(()=>null)
   if(response.ok&&body)return body
   console.error('instagram '+what+' failed',response.status,body?.error?.code)
@@ -34,6 +46,34 @@ async function graph(env,what,path,init={}){
   console.error('instagram '+what+' failed',error.name)
  }
  return null
+}
+
+async function graph(env,what,path,init={}){
+ const headers={...init.headers,Authorization:'Bearer '+await currentToken(env)}
+ return request(what,env.IG_GRAPH_BASE+'/'+VERSION+path,{...init,headers})
+}
+
+// Run by cron. The secret's own age is unknown, so it is due one day after it is first seen.
+export async function refreshToken(env,now){
+ if(!env.IG_ACCESS_TOKEN)return
+ const seed=seedHash(env)
+ // tried_at moves before the call, so overlapping runs ask once and a failure waits a day.
+ const [,{results}]=await env.DB.batch([
+  env.DB.prepare(`INSERT INTO ig_token (id,token,seed_hash,tried_at) VALUES (1,?1,?2,?3)
+   ON CONFLICT (id) DO UPDATE SET token=?1,seed_hash=?2,refreshed_at=NULL,expires_at=NULL,tried_at=?3 WHERE seed_hash<>?2`)
+   .bind(env.IG_ACCESS_TOKEN,seed,now),
+  env.DB.prepare(`UPDATE ig_token SET tried_at=?1 WHERE tried_at<=?2 AND (expires_at IS NULL OR expires_at<=?3) RETURNING token`)
+   .bind(now,now-TOKEN_TRY_MS,now+TOKEN_LEFT_MS)
+ ])
+ if(!results.length)return
+ // Meta documents the token as a query value here, and no version in the path.
+ const body=await request('token refresh',env.IG_GRAPH_BASE+'/refresh_access_token?'+
+  new URLSearchParams({grant_type:'ig_refresh_token',access_token:results[0].token}))
+ if(!body)return
+ const {access_token:token,expires_in:seconds}=body
+ if(typeof token!=='string'||!token)return console.error('instagram token refresh gave no token')
+ await env.DB.prepare('UPDATE ig_token SET token=?1,refreshed_at=?2,expires_at=?3 WHERE seed_hash=?4')
+  .bind(token,now,seconds>0?now+seconds*1000:null,seed).run()
 }
 
 function send(env,igsid,message){
@@ -211,6 +251,8 @@ async function outbox(request,env,{url}){
 
 // Stands in for graph.instagram.com. IG_GRAPH_BASE points here in tests and local runs.
 async function standIn(request,env,{url,now}){
+ if(request.method==='GET'&&url.pathname==='/__graph/refresh_access_token')
+  return json({access_token:'dev.'+crypto.randomUUID(),token_type:'bearer',expires_in:60*86400})
  const path=url.pathname.split('/').slice(3).join('/')
  if(request.method==='POST'&&path==='me/messages'){
   const {recipient,message}=await readJson(request)

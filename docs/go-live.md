@@ -52,15 +52,22 @@ the two are the same string: check it on the first real DM if you use polling.
 
 ### The access token lasts 60 days
 
-**Nothing in the Worker renews it.** When it expires the bot stops replying. At least every 50 days
-(a token must be at least 24 hours old and not yet expired):
+**The Worker renews it by itself.** You set the secret `IG_ACCESS_TOKEN` once (section 2). A day after
+first seeing it, the Worker asks Meta for a fresh token and keeps that one in the database; after that
+it renews whenever 30 days or fewer remain. A failed renewal logs `instagram token refresh failed` and is
+tried again the next day.
+
+You act only when the token can no longer be renewed: the Worker was down, or renewals failed, for more
+than 60 days, or the secret you set had already expired. The bot then stops replying and that log line
+comes back every day. Generate a new token in the App Dashboard and run:
 
 ```bash
-curl "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=<IG_ACCESS_TOKEN>"
-npx wrangler secret put IG_ACCESS_TOKEN --config server/wrangler.jsonc   # paste the returned token
+npx wrangler secret put IG_ACCESS_TOKEN --config server/wrangler.jsonc
 ```
 
-Put a reminder in your calendar today.
+A secret that differs from the last one replaces the stored token at once.
+
+The current token is therefore in the database (table `ig_token`): treat a database export as a secret.
 
 ### Webhook
 
@@ -158,7 +165,7 @@ that a value typed in the dashboard is overwritten.
 |---|---|
 | `IG_APP_SECRET` | Checks that a webhook really comes from Meta |
 | `IG_VERIFY_TOKEN` | The webhook setup handshake |
-| `IG_ACCESS_TOKEN` | Sends replies and reads the follow status |
+| `IG_ACCESS_TOKEN` | Sends replies and reads the follow status. The first token only: the Worker renews it (section 1) |
 
 ### First deploy
 

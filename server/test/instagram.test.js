@@ -2,7 +2,7 @@ import {env} from 'cloudflare:workers'
 import {createExecutionContext} from 'cloudflare:test'
 import {describe,it,expect,vi,beforeEach,afterEach} from 'vitest'
 import worker from '../src/index.js'
-import {handleMessage,pollConversations} from '../src/instagram.js'
+import {handleMessage,pollConversations,refreshToken} from '../src/instagram.js'
 import {peekLink} from '../src/links.js'
 
 const ORIGIN=env.PUBLIC_ORIGIN
@@ -167,6 +167,104 @@ describe('messages',()=>{
   expect(stored).not.toContain('is_user_follow_business')
   // The access token travels in a header, never in a URL.
   for(const request of graphCalls)expect(request.url).not.toContain(env.IG_ACCESS_TOKEN)
+ })
+})
+
+describe('access token',()=>{
+ const LONG=5183944 // Meta's own example of expires_in, in seconds.
+ beforeEach(()=>env.DB.prepare('DELETE FROM ig_token').run())
+ const refreshes=()=>graphCalls.filter(request=>request.url.includes('refresh_access_token'))
+ const meta=answer=>{override=request=>request.url.includes('refresh_access_token')?answer(request):null}
+ const gives=token=>meta(()=>Response.json({access_token:token,token_type:'bearer',expires_in:LONG}))
+ let sends=0
+ async function used(vars={}){
+  await dm('tok'+ ++sends,'m-tok'+sends,'halo',NOW,vars)
+  return graphCalls.at(-1).headers.get('Authorization')
+ }
+
+ it('starts from the secret and leaves it alone for its first 24 hours',async()=>{
+  gives('token-dua')
+  expect(await used()).toBe('Bearer '+env.IG_ACCESS_TOKEN)
+  await refreshToken(env,NOW)
+  await refreshToken(env,NOW+DAY-1)
+  expect(refreshes()).toHaveLength(0)
+  expect(await used()).toBe('Bearer '+env.IG_ACCESS_TOKEN)
+ })
+ it('swaps the secret for a refreshed token after a day, and that one well before it expires',async()=>{
+  gives('token-dua')
+  await refreshToken(env,NOW)
+  await refreshToken(env,NOW+DAY)
+  expect(refreshes()).toHaveLength(1)
+  const url=new URL(refreshes()[0].url)
+  expect(url.origin+url.pathname).toBe(env.IG_GRAPH_BASE+'/refresh_access_token')
+  expect(Object.fromEntries(url.searchParams)).toEqual({grant_type:'ig_refresh_token',access_token:env.IG_ACCESS_TOKEN})
+  expect(await used()).toBe('Bearer token-dua')
+  const [row]=await all('SELECT * FROM ig_token')
+  expect(row).toMatchObject({refreshed_at:NOW+DAY,expires_at:NOW+DAY+LONG*1000})
+  expect(JSON.stringify(row)).not.toContain(env.IG_ACCESS_TOKEN)
+
+  gives('token-tiga')
+  const due=row.expires_at-30*DAY
+  await refreshToken(env,due-1)
+  expect(refreshes()).toHaveLength(1)
+  await refreshToken(env,due)
+  expect(refreshes()).toHaveLength(2)
+  expect(new URL(refreshes()[1].url).searchParams.get('access_token')).toBe('token-dua')
+  expect(await used()).toBe('Bearer token-tiga')
+ })
+ it('keeps the old token when a refresh fails, tries again a day later, and logs no token',async()=>{
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{})
+  await refreshToken(env,NOW)
+  const failures=[()=>Response.json({error:{code:190,message:env.IG_ACCESS_TOKEN}},{status:400}),
+   ()=>{throw Error(env.IG_ACCESS_TOKEN)},()=>Response.json({expires_in:LONG})]
+  for(const [i,failure] of failures.entries()){
+   meta(failure)
+   const at=NOW+(i+1)*DAY
+   await expect(refreshToken(env,at)).resolves.toBeUndefined()
+   await refreshToken(env,at+60000)
+   expect(refreshes()).toHaveLength(i+1)
+   expect(log).toHaveBeenCalledTimes(i+1)
+   expect(await used()).toBe('Bearer '+env.IG_ACCESS_TOKEN)
+  }
+  expect(JSON.stringify(log.mock.calls)).not.toContain(env.IG_ACCESS_TOKEN)
+  gives('token-dua')
+  await refreshToken(env,NOW+4*DAY)
+  expect(await used()).toBe('Bearer token-dua')
+ })
+ it('takes over a new secret at once, and does not refresh it on its first day',async()=>{
+  gives('token-dua')
+  await refreshToken(env,NOW)
+  await refreshToken(env,NOW+DAY)
+  const vars={IG_ACCESS_TOKEN:'rahasia-baru'}
+  expect(await used(vars)).toBe('Bearer rahasia-baru')
+  await refreshToken({...env,...vars},NOW+2*DAY)
+  expect(refreshes()).toHaveLength(1)
+  expect(await used(vars)).toBe('Bearer rahasia-baru')
+  await refreshToken({...env,...vars},NOW+3*DAY)
+  expect(new URL(refreshes()[1].url).searchParams.get('access_token')).toBe('rahasia-baru')
+ })
+ it('does not write a refresh over a secret that changed while Meta was answering',async()=>{
+  await refreshToken(env,NOW)
+  const vars={IG_ACCESS_TOKEN:'rahasia-baru'}
+  meta(async()=>{
+   await refreshToken({...env,...vars},NOW+DAY)
+   return Response.json({access_token:'token-dua',expires_in:LONG})
+  })
+  await refreshToken(env,NOW+DAY)
+  expect(await used(vars)).toBe('Bearer rahasia-baru')
+ })
+ it('refreshes once when two ticks overlap, and not at all without a secret',async()=>{
+  gives('token-dua')
+  await refreshToken({...env,IG_ACCESS_TOKEN:undefined},NOW)
+  expect(await all('SELECT * FROM ig_token')).toHaveLength(0)
+  await refreshToken(env,NOW)
+  await Promise.all([refreshToken(env,NOW+DAY),refreshToken(env,NOW+DAY)])
+  expect(refreshes()).toHaveLength(1)
+ })
+ it('has a local stand-in for the refresh',async()=>{
+  await refreshToken(env,NOW)
+  await refreshToken(env,NOW+DAY)
+  expect(await used()).not.toBe('Bearer '+env.IG_ACCESS_TOKEN)
  })
 })
 
