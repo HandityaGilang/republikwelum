@@ -209,7 +209,7 @@ test('what the browser keeps belongs to one resident',async()=>{
   history.state={welum:{visitor:{name:resident.name}}}
  }
  endSession()
- sessionStorage.removeItem('welum.ganti.v1') // Left by the tests above.
+ sessionStorage.removeItem('welum.ganti.v1')
  await signInAs(resident);live()
  const all=left()
  endSession()
@@ -218,14 +218,17 @@ test('what the browser keeps belongs to one resident',async()=>{
  assert.deepEqual(left(),all,'the same resident finds it again');assert(history.state)
 
  endSession();await signInAs(other)
- assert.deepEqual(left(),['welum.fm.settings'],'another resident starts empty');assert.equal(history.state,null)
+ // The one key added is the notice that this tab changed hands, however it came to load again.
+ assert.deepEqual(left(),['welum.fm.settings','welum.ganti.v1'],'another resident starts empty');assert.equal(history.state,null)
+ sessionStorage.removeItem('welum.ganti.v1')
 
  // The name was given up by a deletion elsewhere and taken by a newcomer.
  endSession();await signInAs(resident);live()
  endSession();await signInAs({...resident,ticket:{departAt:9900000,seat:1},ktw:'WLM-000090'})
  assert.equal(localStorage.getItem('welum.economy.v1'),null)
+ sessionStorage.removeItem('welum.ganti.v1')
 
- endSession();await signInAs(resident);live()
+ endSession();await signInAs(resident);live();sessionStorage.removeItem('welum.ganti.v1')
  globalThis.fetch=async(path,{method})=>ok(method==='GET'?resident:{ok:true})
  await deleteAccount()
  assert.deepEqual(left(),['welum.fm.settings'],'a deletion clears it at once');assert.equal(history.state,null)
@@ -239,6 +242,7 @@ test('a ticket is still greeted when the development arrival moves its departure
  globalThis.fetch=async()=>ok({...resident,ticket:{departAt:600000,seat:3}})
  await refreshMe()
  assert.equal(localStorage.getItem('welum.tiket.v1'),resident.name)
+ assert.equal(sessionStorage.getItem('welum.ganti.v1'),null)
  endSession()
 })
 

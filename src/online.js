@@ -9,7 +9,7 @@ const POLL_MS=30000,SLOW_MS=300000,STEP_MS=DEFAULTS.interval*60000
 
 // deleted: the last session ended because the account was deleted.
 export const state={city:null,me:null,roster:[],taken:null,deleted:false}
-// Set in the tab that a login as somebody else has started over, until the page says so.
+// Set in a tab that showed another resident before, until the page says who is signed in now.
 export const switchedKey='welum.ganti.v1'
 // Set by the interface. visitorAction(name): a visitor, or a resident still on the way, tried 'jalan', 'avatar',
 // 'hunian', 'kerja' or 'chat'. changed(what): after every change. adsReady(ads): after every good /city answer.
@@ -51,7 +51,10 @@ function keepFor(me){
   if(now&&owner===now)continue
   if(!now||owner!==null){
    for(const key of Object.keys(store))if(mine.test(key)&&!(me&&store.getItem(key)===me.name))store.removeItem(key) // A ticket in this very name is theirs.
-   if(name==='sessionStorage')history.replaceState(null,'')
+   if(name==='sessionStorage'){
+    history.replaceState(null,'')
+    if(now&&localStorage.getItem('welum.tiket.v1')!==me.name)store.setItem(switchedKey,'1')
+   }
   }
   now?store.setItem(ownerKey,now):store.removeItem(ownerKey)
  }catch{} // Blocked storage kept nothing.
@@ -78,16 +81,13 @@ events.noSession=endSession
 const ticketOf=me=>me.ticket.departAt+'.'+me.ticket.seat
 const same=(shown,now)=>shown.name===now.name&&(!shown.ktw||ticketOf(shown)===ticketOf(now))
 // The cookie belongs to the whole browser, so a login in another tab changes who this page speaks for.
-// Nothing on this page is theirs: it keeps showing the first resident, and writes nothing, until it starts over.
-function startOver(){
- try{sessionStorage.setItem(switchedKey,'1')}catch{} // Blocked storage costs only the notice.
- ui.switched?.()
-}
+// Nothing on this page is theirs: it keeps showing the first resident, and writes nothing, until ui.switched()
+// has it start over.
 // Every write for the resident comes through here. An account must not change because of another one's button.
 async function confirmMe(){
  const shown=state.me,now=await api('/me')
  if(shown&&same(shown,now)){deleting=false;return}
- if(shown)startOver()
+ if(shown)ui.switched?.()
  throw Object.assign(Error('other_resident'),{status:409,code:'other_resident'})
 }
 async function asMe(path,options){
@@ -100,7 +100,7 @@ export async function refreshMe(){
  try{me=await api('/me')}catch{return state.me}
  if(mine!==latest||moving)return state.me
  known=true
- if(state.me&&!same(state.me,me)){startOver();return state.me}
+ if(state.me&&!same(state.me,me)){ui.switched?.();return state.me}
  keepFor(me)
  state.me=me
  emit('me')

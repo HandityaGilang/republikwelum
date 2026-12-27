@@ -102,7 +102,7 @@ furniture and house design, the radio settings and chat between tabs.
 | `localStorage` `welum.fm.settings` | Radio settings |
 | `localStorage` `welum.tiket.v1` | Online: a ticket was seen, so the arrival is greeted once |
 | `localStorage` and `sessionStorage` `welum.warga.v1` | Online: whose data this is, as the resident's ticket (departure and seat), never the name |
-| `sessionStorage` `welum.ganti.v1` | Online: another resident signed in to this browser, so the page started over and says so once |
+| `sessionStorage` `welum.ganti.v1` | Online: this tab showed another resident before; the page says once who is signed in now |
 | `sessionStorage` `welum.ajakan.v1` | Online: the home invitation was shown |
 | `sessionStorage` `welum.page.v1` | Online: a random id per tab for ad events, unrelated to the resident |
 | `sessionStorage` `welum.lastSpawn` | Last spawn district, so two sessions in a row start somewhere different |
