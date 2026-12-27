@@ -71,11 +71,13 @@ async function deadLink(){
 
 // {ok:true, data} or {ok:false, code}. code is 'offline' when no answer came.
 async function post(path,body){
+ // AbortSignal.timeout exists only from Safari 16.
+ const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),REPLY_MS)
  try{
-  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(REPLY_MS)})
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:stop.signal})
   const data=await response.json().catch(()=>null)
   return response.ok&&data?{ok:true,data}:{ok:false,code:data?.error?.code??'server'}
- }catch{return {ok:false,code:'offline'}}
+ }catch{return {ok:false,code:'offline'}}finally{clearTimeout(timer)}
 }
 
 // Runs one request behind its button, and handles the answers both requests share.

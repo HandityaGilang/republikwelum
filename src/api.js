@@ -9,15 +9,20 @@ const problem=(status,code)=>Object.assign(Error(code),{status,code})
 // path is relative to the API address: api('/me'). Rejects with {status, code}; status 0 means no answer.
 export async function api(path,{method='GET',body}={}){
  if(!online)throw problem(0,'offline')
- const options={method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}
+ const options={method,credentials:'same-origin',cache:'no-store'}
  if(body!==undefined){
   options.headers={'Content-Type':'application/json'}
   options.body=JSON.stringify(body)
  }
+ // AbortSignal.timeout exists only from Safari 16.
+ const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),10000)
+ options.signal=stop.signal
  let response,data=null
- try{response=await fetch(base+path,options)}catch{throw problem(0,'unreachable')}
- // A page or a cut-off body in place of JSON is reported below as bad_response.
- try{data=await response.json()}catch{}
+ try{
+  response=await fetch(base+path,options)
+  // A page or a cut-off body in place of JSON is reported below as bad_response.
+  try{data=await response.json()}catch{}
+ }catch{throw problem(0,'unreachable')}finally{clearTimeout(timer)}
  if(response.ok&&data)return data
  const code=data?.error?.code??'bad_response'
  if(response.status===401&&code==='no_session')events.noSession?.()
