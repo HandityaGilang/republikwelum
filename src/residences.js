@@ -7,7 +7,7 @@ const styles=['Limasan','Pelana','Minimalis']
 const kinds=['Rumah','Kos','Apartemen']
 const details=['Kamar tidur, ruang keluarga, dapur dan ruang untuk meja makan','Satu kamar dengan tempat tidur, lemari dan kursi','Studio dengan area tidur, sofa dan dapur kecil']
 const liveDetails=['Rumah dengan kamar tidur, ruang keluarga, dapur, dan ruang makan.','Satu kamar berisi tempat tidur, lemari, dan kursi.','Studio dengan area tidur, sofa, dan dapur kecil.']
-const key='welum.hunian.v1'
+const key='welum.hunian.v1',heldKey='welum.pindah.v1'
 const $=id=>document.getElementById(id)
 const units=buildings.flatMap(b=>addresses(b).map(name=>({...b,name})))
 function choices(kind){return kind===0?plots:units.filter(u=>u.kind===kinds[kind])}
@@ -26,12 +26,17 @@ function serverHome(){
  try{
   const kept=JSON.parse(localStorage.getItem(key))
   if(kept?.unit===unit&&resolve(kept))return resolve(kept)
+  // The server made a move whose answers were both lost: what was chosen for it waited here.
+  const held=JSON.parse(localStorage.getItem(heldKey))
+  if(held?.unit===unit&&resolve(held)){keep(held);return resolve(held)}
  }catch{} // Unreadable storage: the plain home below.
  return resolve({kind:Math.max(0,kinds.indexOf(unit.split(' ')[0])),type:0,unit})
 }
 function keep(data){
- try{localStorage.setItem(key,JSON.stringify(data))}catch(e){if(!online)throw e} // Online the address is already safe.
+ try{localStorage.setItem(key,JSON.stringify(data));localStorage.removeItem(heldKey)}catch(e){if(!online)throw e} // Online the address is already safe.
 }
+// Before a request for a home: the choice outlives a lost answer. A refusal drops it.
+function hold(data){try{data?localStorage.setItem(heldKey,JSON.stringify(data)):localStorage.removeItem(heldKey)}catch{}}
 // The home was changed on another device.
 function onServerMove(home,moved){
  if(online)onChange(what=>{if(what==='me'&&arrived()&&myHome()?.address!==home()?.address)moved()})
@@ -135,11 +140,13 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
    try{
     await locked(async()=>{
      if(myHome())throw Error('changed')
+     hold(choice)
      await takeHome(choice.unit)
      keep(choice)
      restore()
     })
    }catch(e){
+    if(!e.unsure)hold()
     if(!$('takeHome')||e.code==='other_resident')return
     if(isTaken(e)){chooseOnline(site,choice.unit);return}
     $('homeLead').className='lead three err';$('homeLead').setAttribute('role','alert')
@@ -162,6 +169,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
   $('moveGo').onclick=async()=>{
    $('moveGo').disabled=$('moveBack').disabled=true
    try{await locked(()=>transfer(choice,()=>takeHome(choice.unit)))}catch(e){
+    if(!e.unsure)hold()
     if(!$('moveGo')||e.code==='other_resident')return
     const taken=isTaken(e)
     $('homeLead').className='lead four err';$('homeLead').setAttribute('role','alert')
@@ -179,10 +187,11 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
  async function transfer(choice,take){
   const next=resolve(choice),current=myHome()
   if(current?.address!==owned.address||current.moveId!==owned.moveId)throw Error('changed')
-  await take(current)
   // The starter furniture is nested by size. Keep the largest set acquired.
   const kit=Math.max(current.kit||0,[3,1,2][current.kind],[3,1,2][next.kind])
   const moveId=crypto.randomUUID?.()??crypto.getRandomValues(new Uint32Array(4)).join('-')
+  if(online)hold({...choice,kit,moveId})
+  await take(current)
   keep({...choice,kit,moveId})
   try{localStorage.removeItem(roomKey(current))}catch{} // The move is made; the old layout is only left over.
  }

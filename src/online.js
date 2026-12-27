@@ -39,7 +39,7 @@ let latest=0,known=false,moving=false
 // What this browser keeps for a resident: wallet and work (the older pay records would refill a new wallet), house
 // design, furniture, the ticket to greet; and per tab the ad session, the invitation, the spawn and the scene left.
 const kept={
- localStorage:/^welum\.((economy|hunian|tiket)\.v1$|room\.v1\.|pay\.v1\.|daily\.)/,
+ localStorage:/^welum\.((economy|hunian|pindah|tiket)\.v1$|room\.v1\.|pay\.v1\.|daily\.)/,
  sessionStorage:/^welum\.((page|ajakan)\.v1|lastSpawn)$/
 }
 const ownerKey='welum.warga.v1'
