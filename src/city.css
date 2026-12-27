@@ -489,7 +489,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 @media(max-width:880px){
  #adCard{left:12px;right:12px;top:auto;bottom:96px;width:auto;max-height:calc(100dvh - 310px)}
  body:has(#adCard:not([hidden])) :is(#radio,#tools,#stick){display:none!important}
- #adSpot{left:15px;bottom:182px}
+ #adSpot{left:15px;bottom:192px}
 }
 @media(pointer:coarse),(max-width:720px){body.play #adSpot{left:25px;bottom:245px}}
 @media(max-height:560px){
