@@ -221,7 +221,10 @@ Shipped at **18**, judged by the birth date the person types. Lower it only with
 - [ ] Fill `[Nama badan usaha]` in `server/pages/syarat.html`.
 - [ ] A lawyer reviews both pages and the consent line: they are drafts (UU PDP). The terms also
       state account closure, credits that cannot be bought or cashed out, and one account per person;
-      the privacy page states that a sign-in lasts 30 days, or 14 days without use. Confirm each.
+      the privacy page states that a sign-in lasts 30 days, or 14 days without use, and that a
+      disguised form of the network address is kept for at most two hours (a plain SHA-256, used to
+      limit abuse; an IPv4 address can be recovered from it by trying them all, so it is still
+      personal data). Confirm each.
 - [ ] If the text changes, update `CONSENT_VERSION` in `server/src/residents.js`.
 - [ ] Register as a private electronic system operator (Permenkominfo 5/2020) and get the game's age
       rating (Permenkominfo 2/2024).
