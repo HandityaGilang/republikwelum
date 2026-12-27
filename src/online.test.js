@@ -125,6 +125,14 @@ test('a deletion whose answer is lost still ends as a deletion',async()=>{
  server(yes,async()=>ok({ok:true}))
  await logout();endSession()
  assert.equal(state.deleted,false)
+
+ // Unsure, then a poll finds the account alive: a session ended elsewhere later is no deletion.
+ await live();server(yes,lost,lost)
+ await assert.rejects(deleteAccount(),{unsure:true})
+ server(yes)
+ await refreshMe()
+ endSession()
+ assert.equal(state.deleted,false)
 })
 
 test('nothing tells of a move before the one who asked for it',async()=>{

@@ -60,7 +60,7 @@ function keepFor(me){
  }catch{} // Blocked storage kept nothing.
 }
 // A deletion is on its way, or was sent and never answered: a session that ends now ended by it.
-let deleting=false
+let deleting=false,erasing=false
 // The server ended this browser's session: a 401, a logout or a deleted account.
 export function endSession(){
  known=true;latest++
@@ -101,6 +101,7 @@ export async function refreshMe(){
  if(mine!==latest||moving)return state.me
  known=true
  if(state.me&&!same(state.me,me)){ui.switched?.();return state.me}
+ if(!erasing)deleting=false // The account answers, so no deletion reached it.
  keepFor(me)
  state.me=me
  emit('me')
@@ -155,13 +156,15 @@ export const logout=()=>asMe('/logout',{method:'POST'})
 // Rejects with unsure set when nobody could say whether the account is gone.
 export async function deleteAccount(){
  await confirmMe()
- deleting=true
+ deleting=erasing=true
  try{await api('/me',{method:'DELETE'})}catch(error){
+  erasing=false
   // A lost answer is not a refusal. If the account is gone, this question ends the session.
   if(state.me)await api('/me').then(()=>{deleting=false},e=>{error.unsure=e.status!==401})
   if(state.me)throw error
   return
  }
+ erasing=false
  endSession()
 }
 // Follows the KTW number, so a resident who never saved a look gets the same starter look on every device.
