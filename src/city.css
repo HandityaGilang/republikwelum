@@ -459,6 +459,7 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
  #sheet{left:12px;right:auto;top:12px;bottom:auto;width:min(360px,60vw);max-height:calc(100dvh - 24px);z-index:4}
  #found{height:180px}
  #popup:has(.rw){max-height:96dvh}
+}
 /* Brand placements: the ad card and the radio spot */
 #adCard[hidden],#adSpot[hidden],#adCard [hidden]{display:none}
 .adMark{flex:none;padding:0 12px;border-radius:14px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;line-height:26px;letter-spacing:0}
