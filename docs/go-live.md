@@ -108,6 +108,9 @@ About polling:
 - Webhook and polling are **exclusive**. With `IG_POLL=1` the webhook accepts messages and answers
   nothing, because nothing confirms that a webhook `mid` equals the polled message id.
 - It runs once a minute and needs `IG_ACCOUNT_ID`.
+- A reply that Meta refuses is tried again only under polling. With the webhook the person gets
+  nothing for that message; the login link and the hour's help reply are given back, so their next
+  message is answered.
 - It reads only the **first page** of conversations, so a burst of senders can be missed.
 - A log line `instagram poll: message not addressed to IG_ACCOUNT_ID` means the ID is wrong.
 
@@ -261,12 +264,17 @@ Slots (`shared/slots.js`):
 | `billboard-4` | Cinema (Bioskop Welum) | From the opening angle about a sixth is hidden by the next building |
 | `radio-break` | Radio, a break every three songs | |
 | `venue-es-teh` | Es Teh kiosk, Plaza Rasa | Small sign: counts as viewable only with the camera fairly close |
-| `venue-warteg` | Warteg Karunia Baru, near the bridge | Under the canopy, at most a third shows, so it is rarely viewable. Do not sell it on viewable figures |
+| `venue-warteg` | Warteg Karunia Baru, near the bridge | A board on the canopy's front edge, whole from the opening camera and in walk mode. Counts as viewable only with the camera fairly close, and the flats across the street can hide it from a low angle |
 | `venue-kopi-lor` | Kopi Lor, Tugu junction | Small sign: counts as viewable only with the camera fairly close |
 
 The figures follow the IAB/MRC in-game measurement guideline but are **not audited or accredited**.
 Never describe them as accredited. The server limits what one internet address can add in an hour, which
 bounds a simple loop but does not end forging: the counts are not audited for invalid traffic.
+
+That limit is 60 new page sessions an hour per address (`NEW_SESSIONS_PER_HOUR` in `server/src/ads.js`).
+Many phones on one mobile carrier can share an address, so past 60 new visitors an hour from one of
+them the rest are not counted until the next hour: the report then **under-counts**, never over-counts.
+Raise the number if a carrier's visitors matter more than the bound on forging; it is the owner's call.
 
 ## 6. Rehearse on your own machine
 

@@ -95,6 +95,7 @@ furniture and house design, the radio settings and chat between tabs.
 |---|---|
 | `localStorage` `welum.avatar.v1.<id>` | Offline: the saved look of one resident |
 | `localStorage` `welum.hunian.v1` | The home's design, furniture kit and move id (offline also the address itself) |
+| `localStorage` `welum.pindah.v1` | Online: the same three for a home that was asked for and not yet confirmed; taken up when the server's address matches |
 | `localStorage` `welum.room.v1.<address>` | Furniture layout of a home |
 | `localStorage` `welum.occupied.v1` | Offline: optional list of addresses taken by others |
 | `localStorage` `welum.economy.v1` | Balance, energy, items, activity log, per-job totals, the active work session |
