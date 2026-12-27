@@ -1,6 +1,6 @@
 // The counts a brand is billed on, from the player's camera to the campaign report.
 // Builds dist/, runs its own server on an empty temporary database and drives the game in the system Chrome.
-// Run: node scripts/check/check-ads.cjs   (PORT, default 8787)
+// Run: node scripts/check/check-ads.cjs   (PORT, default 8787; ONLY=radio runs the radio section alone)
 const {spawn,spawnSync}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),sharp=require('sharp')
 const PORT=Number(process.env.PORT)||8787,origin='http://localhost:'+PORT
@@ -100,8 +100,10 @@ async function seed(slot){
    console.log('OK',title+':',impressions,'impressions,',viewable,'viewable so far')
   }
 
+  let s,posted
+  if(process.env.ONLY!=='radio'){
   // Sessions stay open while the report is read, so the regular post is what is tested, not the page-hide one.
-  let s=await session(),posted=s.page.posted()
+  s=await session();posted=s.page.posted()
   await face(s.page)
   await s.page.waitForTimeout(2000)
   await posted
@@ -162,6 +164,7 @@ async function seed(slot){
   await expect('one session looking twice',4,3)
   await follow(s.page,'middle',2)
   assert(s.sent.every(status=>status===200),'every post accepted: '+s.sent)
+  await s.context.close()
 
   // The regular posts never get through here, so only the page-hide send can deliver.
   s=await session()
@@ -199,18 +202,34 @@ async function seed(slot){
   await s.page.waitForTimeout(POST_MS+2000)
   await expect('steep but near',6,4)
   await s.context.close()
+  }
 
+  // Waits until the element plays; a timeout says what the radio was doing instead.
+  async function playing(page,id,from=.1){
+   try{await page.waitForFunction(([id,from])=>{const a=document.getElementById(id);return !a.paused&&a.currentTime>from},[id,from])}
+   catch(error){
+    console.error('waited for',id,'after',from,'s:',await page.evaluate(()=>({
+     ...Object.fromEntries(['fmMusic','fmVoice'].map(id=>{const a=document.getElementById(id);return [id,{paused:a.paused,ended:a.ended,currentTime:a.currentTime,duration:a.duration,readyState:a.readyState,networkState:a.networkState,error:a.error&&a.error.code+' '+a.error.message,src:a.src}]})),
+     radio:document.getElementById('radio').className,ticker:document.getElementById('fmTicker').textContent,note:document.getElementById('note').textContent,
+     gesture:navigator.userActivation.hasBeenActive,hidden:document.hidden,now:performance.now()
+    })))
+    throw error
+   }
+  }
   for(const [title,muted,counts] of [['a spot heard to its end','',[1,1,0]],['a spot muted for a moment','midway',[2,1,0]],['a muted spot','before',[2,1,1]]]){
    s=await session()
+   // Chrome refuses the radio until a gesture. Playwright's own calls count as one, but only if they come before the
+   // radio starts, so the listener's first key press is made here.
+   await s.page.keyboard.press('h')
    if(muted==='before')await s.page.click('#mute')
    // Three songs end, then the presenter's part: the sponsored spot is next.
    for(const id of ['fmMusic','fmMusic','fmMusic','fmVoice']){
-    await s.page.waitForFunction(id=>{const a=document.getElementById(id);return !a.paused&&a.currentTime>.1},id)
+    await playing(s.page,id)
     await s.page.evaluate(id=>document.getElementById(id).dispatchEvent(new Event('ended')),id)
    }
    await s.page.waitForFunction(()=>document.getElementById('fmVoice').src.includes('/ads/file/'))
    if(muted==='midway'){
-    await s.page.waitForFunction(()=>{const a=document.getElementById('fmVoice');return !a.paused&&a.currentTime>1})
+    await playing(s.page,'fmVoice',1)
     await s.page.click('#mute');await s.page.waitForTimeout(500);await s.page.click('#mute')
    }
    await s.page.waitForFunction(()=>!document.getElementById('fmMusic').paused)
