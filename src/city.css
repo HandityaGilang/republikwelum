@@ -496,3 +496,8 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
  #adCard{left:12px;right:auto;top:12px;bottom:auto;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
  #adSpot,body.play #adSpot{left:12px;bottom:72px}
 }
+/* Here the radio stands above the dock: what stands above the radio moves up with it. */
+@media(min-width:881px) and (max-width:1030px) and (min-height:561px){
+ #chatToggle,#nearChat{bottom:205px}
+ #adSpot{bottom:258px}
+}
