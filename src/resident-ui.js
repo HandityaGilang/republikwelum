@@ -144,8 +144,9 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   showSheet('tiket','<div class="tkTop">'+icon(v.icon)+v.name+'<button data-close aria-label="Kecilkan tiket" title="Kecilkan tiket">'+icon('down')+'</button></div>'+
    '<div class="tkMain"><div class="tkRoute"><div><b>'+clock(departAt)+'</b><span>Berangkat</span></div><div class="track">'+icon(v.icon)+'</div><div><b>'+clock(arriveAt)+'</b><span>Tiba, WIB</span></div></div>'+
    '<dl class="tkData"><div><dt>Penumpang</dt><dd>'+esc(state.me.name)+'</dd></div><div><dt>Kursi</dt><dd>'+seat+'</dd></div></dl></div>'+
-   '<div class="stub"><div class="count"><span id="tkLabel"></span><span class="num" id="tkCount"></span></div><p class="small" id="tkNote"></p></div>','Tiket ke Welakarta')
+   '<div class="stub"><div class="count"><span id="tkLabel"></span><span class="num" id="tkCount"></span></div><p class="small" id="tkNote"></p><button class="soft wide" id="tkAccount">Akun saya</button></div>','Tiket ke Welakarta')
   sheet.querySelector('[data-close]').onclick=()=>{folded=true;render();slot.focus()}
+  on('tkAccount',openAccount)
   countdown()
  }
  const put=(el,text)=>{if(el&&el.textContent!==text)el.textContent=text}
@@ -195,14 +196,17 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
  // ---- Account ----
  let sessions=null,link=null
  const device=s=>s.agent==='Peramban lain'?'Browser lain':s.agent.replace(', ',' di ')
+ const openAccount=()=>{sessions=null;account()}
+ // Also for a resident still on the way, who has a seat but no KTW, home or portrait yet.
  async function account(){
-  const {name,ktw}=state.me
+  const {name,ktw,ticket}=state.me
   dialog('<h2 tabindex="-1">Akun saya</h2>'+
-   '<div class="self"><img src="'+portrait()+'" alt=""><div><b>'+esc(name)+'</b><span class="small">'+ktw+'</span></div><button class="soft" id="showCard">Lihat KTW</button></div>'+
+   (ktw?'<div class="self"><img src="'+portrait()+'" alt=""><div><b>'+esc(name)+'</b><span class="small">'+ktw+'</span></div><button class="soft" id="showCard">Lihat KTW</button></div>':
+   '<div class="self plain"><div><b>'+esc(name)+'</b><span class="small">Kursi '+ticket.seat+', tiba '+clock(ticket.arriveAt)+' WIB</span></div></div>')+
    '<section class="part"><h3>Sedang masuk di</h3><div id="devices"></div></section>'+
    '<section class="part"><h3>Buka di browser lain</h3><div class="message"><p class="small" id="linkNote"></p></div><div id="linkBox"></div></section>'+
    '<section class="part ends"><button class="soft" id="logout">'+icon('out')+'Keluar</button><button class="risk" id="erase">'+icon('trash')+'Hapus akun</button></section>')
-  on('showCard',()=>{dialog('<h2 tabindex="-1">KTW saya</h2>'+card()+'<button class="alt" id="toAccount">'+icon('left')+'Kembali ke akun</button>');on('toAccount',account)})
+  if(ktw)on('showCard',()=>{dialog('<h2 tabindex="-1">KTW saya</h2>'+card()+'<button class="alt" id="toAccount">'+icon('left')+'Kembali ke akun</button>');on('toAccount',account)})
   on('logout',signOut);on('erase',erase)
   drawLink();drawDevices()
   if(sessions)return
@@ -251,11 +255,11 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
  }
  function erase(){
   const {name,ktw}=state.me
-  confirm({title:'Hapus akun '+esc(name)+'?',lead:'Nama, KTW '+ktw+', hunian, dan tampilan avatarmu langsung terhapus dan tidak bisa dikembalikan. Persetujuan penggunaan datamu ikut dicabut.',
-   note:'Dompet dan tataan perabot di browser ini ikut terhapus. Catatan tayangan iklan tidak memuat identitasmu, jadi tetap tersimpan sampai 90 hari.',stay:'Tetap jadi warga',go:'Hapus akun selamanya',glyph:'trash',back:account,
+  confirm({title:'Hapus akun '+esc(name)+'?',lead:(ktw?'Nama, KTW '+ktw+', hunian, dan tampilan avatarmu':'Nama dan tiketmu')+' langsung terhapus dan tidak bisa dikembalikan. Persetujuan penggunaan datamu ikut dicabut.',
+   note:(ktw?'Dompet dan tataan perabot di browser ini ikut terhapus. ':'')+'Catatan tayangan iklan tidak memuat identitasmu, jadi tetap tersimpan sampai 90&nbsp;hari.',stay:ktw?'Tetap jadi warga':'Jangan hapus',go:'Hapus akun selamanya',glyph:'trash',back:account,
    act:async()=>{
     try{await deleteAccount()}catch(e){
-     return failed(e,e.unsure?'Penghapusan akunmu belum bisa dipastikan karena koneksi terputus. Coba sekali lagi.':'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.')
+     return failed(e,e.unsure?'Koneksi terputus, jadi penghapusan akunmu belum bisa dipastikan. Coba sekali lagi.':'Akun belum terhapus karena koneksi terputus. Coba sekali lagi.')
     }
    }})
  }
@@ -461,7 +465,7 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
  slot.onclick=()=>{
   if(!state.me)moveIn('umum')
   else if(!arrived()){folded=false;render();sheet.querySelector('[data-close]').focus()}
-  else{sessions=null;account()}
+  else openAccount()
  }
  function changed(what){
   if(what==='look'||what==='home'){render();return}
@@ -492,16 +496,19 @@ export function residentUI({panel,notify,camera,player,walking,busy,arrival,walk
   folded=false;render()
   notify('Terbuka begitu kamu tiba di Welakarta.')
  }})
- let last=Date.now()
+ let last=Date.now(),startedOver=recall('sessionStorage',switchedKey)
  setInterval(()=>{
   const now=Date.now(),ms=Math.min(1000,now-last)
   last=now
   if(phase==='waiting')countdown()
   linkLeft()
   countWalk(ms)
+  // Said once the city is on the screen: loading it can outlast the notice.
+  if(startedOver&&!$('wait')){
+   startedOver=false;keep('sessionStorage',switchedKey,null)
+   if(state.me)notify('Akun di browser ini berganti ke '+state.me.name+'.',9000)
+  }
  },500)
  changed('me')
- if(state.me&&recall('sessionStorage',switchedKey))notify('Browser ini sekarang masuk sebagai '+state.me.name+'.',9000)
- keep('sessionStorage',switchedKey,null)
  return {book,full,labels}
 }

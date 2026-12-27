@@ -110,7 +110,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
   return room?site+', '+(site.startsWith('Kos')?'kamar ':'unit ')+room:'Kavling '+site
  }
  const offlineText='karena koneksi terputus. Coba sekali lagi.'
- const unsureText='belum bisa dipastikan '+offlineText
+ const unsureText=what=>'Koneksi terputus, jadi '+what+' belum bisa dipastikan. Coba sekali lagi.'
  function chooseOnline(site,lost=null){
   const kind=site.kind?kinds.indexOf(site.kind):0,word=['kavling','kamar','unit'][kind]
   const rooms=vacancies(site,occupied(owned)),next=rooms.find(name=>name>lost)??rooms[0]
@@ -143,7 +143,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
     if(!$('takeHome')||e.code==='other_resident')return
     if(isTaken(e)){chooseOnline(site,choice.unit);return}
     $('homeLead').className='lead three err';$('homeLead').setAttribute('role','alert')
-    $('homeLead').textContent=e.unsure?'Pilihan hunianmu '+unsureText:'Pilihan hunianmu belum tersimpan '+offlineText
+    $('homeLead').textContent=e.unsure?unsureText('pilihan hunianmu'):'Pilihan hunianmu belum tersimpan '+offlineText
     $('takeHome').disabled=false
     return
    }
@@ -165,7 +165,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
     if(!$('moveGo')||e.code==='other_resident')return
     const taken=isTaken(e)
     $('homeLead').className='lead four err';$('homeLead').setAttribute('role','alert')
-    $('homeLead').textContent=e.unsure?'Kepindahanmu '+unsureText:'Kamu tetap tinggal di '+name+'. '+(taken?(choice.kind?word+' '+choice.unit.split(' · ')[1]:to)+' baru saja ditempati warga lain, jadi pilih '+word.toLowerCase()+' lain di peta.':'Perpindahan belum berhasil '+offlineText)
+    $('homeLead').textContent=e.unsure?unsureText('kepindahanmu'):'Kamu tetap tinggal di '+name+'. '+(taken?(choice.kind?word+' '+choice.unit.split(' · ')[1]:to)+' baru saja ditempati warga lain, jadi pilih '+word.toLowerCase()+' lain di peta.':'Perpindahan belum berhasil '+offlineText)
     $('moveGo').disabled=$('moveBack').disabled=false
     if(!taken)return
     $('moveGo').textContent='Pilih '+word.toLowerCase()+' lain';$('moveGo').onclick=toMap

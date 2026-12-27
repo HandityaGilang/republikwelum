@@ -373,6 +373,8 @@ body.riding #rideStrip{flex-wrap:wrap;justify-content:center;padding:6px}
 .rw .count{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-weight:600}
 .rw .count .num{min-width:122px;text-align:right;font-size:30px;line-height:1.1;font-weight:700}
 .rw .stub p{margin-top:8px!important;min-height:41px}
+.rw .stub button{margin-top:16px}
+.rw .self.plain{display:block}
 
 .rw .ktw{position:relative;overflow:hidden;border-radius:16px;border:2px solid var(--border);background:#c9ebd3;padding:14px 16px 16px;box-shadow:0 3px 0 var(--border)}
 .rw .ktw:before{content:"";position:absolute;inset:0;background:radial-gradient(#ffffff80 1.25px,transparent 1.5px) 0 0/14px 14px}
