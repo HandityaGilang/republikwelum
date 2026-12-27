@@ -275,7 +275,7 @@ describe('placements',()=>{
   await run("INSERT INTO ad_events (at,placement_id,session,kind) VALUES (2500,?1,'s','rendered')",live.id)
   await run("INSERT INTO ad_daily (day,placement_id,kind,n) VALUES ('2026-01-01',?1,'rendered',3)",rolled.id)
   const remove=async id=>answer(await send('DELETE','/api/admin/placements/'+id))
-  expect((await remove(unseen.id)).status).toBe(200)
+  expect(await remove(unseen.id)).toEqual({status:200,ok:true})
   expect(await remove(live.id)).toEqual({status:409,error:{code:'placement_has_events'}})
   expect(await remove(rolled.id)).toEqual({status:409,error:{code:'placement_has_events'}})
   expect((await remove(unseen.id)).status).toBe(404)
