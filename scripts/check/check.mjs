@@ -210,10 +210,12 @@ for(const name of ['Track_12','Track_13','Track_14','Dimas-Selamat-Datang-1','We
 assert(!page.includes('elevenlabsusercontent'))
 console.log('20 arrivals and offline audio OK')
 
-// One lost brace makes the browser drop every rule after it, and nothing else fails.
-for(const name of fs.readdirSync('src').filter(f=>f.endsWith('.css'))){
+// One lost brace, or one comment left open, makes the browser drop every rule after it, and nothing else fails.
+for(const name of ['src','server/pages'].flatMap(dir=>fs.readdirSync(dir).filter(f=>f.endsWith('.css')).map(f=>dir+'/'+f))){
  let depth=0
- for(const [mark] of fs.readFileSync('src/'+name,'utf8').matchAll(/\/\*[^]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[{}]/g)){
+ const css=fs.readFileSync(name,'utf8'),skip=/\/\*[^]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g
+ assert(!css.replace(skip,'').includes('/*'),name+': a comment left open')
+ for(const [mark] of css.matchAll(/\/\*[^]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[{}]/g)){
   if(mark==='{')depth++
   if(mark==='}')depth--
   assert(depth>=0,name+': a closing brace too many')
