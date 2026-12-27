@@ -32,7 +32,9 @@ export function allowed(name){
 
 // A failed request keeps the last good answer; the next poll asks again.
 // Every request for state.me and every change to it takes a number: an answer older than the latest is dropped.
-let latest=0,known=false
+// While a home is being written they are dropped too: the page would reload for the new address before the house
+// design and the furniture are kept.
+let latest=0,known=false,moving=false
 // The server ended this browser's session: a 401, a logout or a deleted account.
 export function endSession(){
  known=true;latest++
@@ -67,7 +69,7 @@ export async function refreshMe(){
  const mine=++latest
  let me
  try{me=await api('/me')}catch{return state.me}
- if(mine!==latest)return state.me
+ if(mine!==latest||moving)return state.me
  known=true
  if(state.me&&!same(state.me,me)){startOver();return state.me}
  state.me=me
@@ -93,15 +95,22 @@ async function refreshRoster(){
 }
 export async function refreshTaken(){state.taken=(await api('/homes/taken')).taken}
 
+// Rejects with unsure set when nobody could say whether the server made the move.
 export async function takeHome(address){
- let home
- try{home=(await asMe('/me/home',{method:'POST',body:{address}})).home}catch(error){
-  if(error.code==='home_taken')await refreshTaken().catch(()=>{})
-  throw error
- }
- latest++
- if(state.me)state.me.home=home
- emit('home')
+ await confirmMe()
+ moving=true
+ try{
+  try{await api('/me/home',{method:'POST',body:{address}})}catch(error){
+   if(error.code==='home_taken')await refreshTaken().catch(()=>{})
+   if(error.status>=400&&error.status<500)throw error
+   // A lost answer is not a refusal: the server knows where the resident lives now.
+   const now=await api('/me').catch(()=>{throw Object.assign(error,{unsure:true})})
+   if(now.home!==address)throw error
+  }
+  latest++
+  if(state.me)state.me.home=address
+  emit('home')
+ }finally{moving=false}
 }
 export async function sendLook(look){
  const saved=(await asMe('/me/look',{method:'POST',body:{look}})).look

@@ -110,6 +110,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
   return room?site+', '+(site.startsWith('Kos')?'kamar ':'unit ')+room:'Kavling '+site
  }
  const offlineText='karena koneksi terputus. Coba sekali lagi.'
+ const unsureText='belum bisa dipastikan '+offlineText
  function chooseOnline(site,lost=null){
   const kind=site.kind?kinds.indexOf(site.kind):0,word=['kavling','kamar','unit'][kind]
   const rooms=vacancies(site,occupied(owned)),next=rooms.find(name=>name>lost)??rooms[0]
@@ -142,7 +143,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
     if(!$('takeHome')||e.code==='other_resident')return
     if(isTaken(e)){chooseOnline(site,choice.unit);return}
     $('homeLead').className='lead three err';$('homeLead').setAttribute('role','alert')
-    $('homeLead').textContent='Pilihan hunianmu belum tersimpan '+offlineText
+    $('homeLead').textContent=e.unsure?'Pilihan hunianmu '+unsureText:'Pilihan hunianmu belum tersimpan '+offlineText
     $('takeHome').disabled=false
     return
    }
@@ -164,7 +165,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
     if(!$('moveGo')||e.code==='other_resident')return
     const taken=isTaken(e)
     $('homeLead').className='lead four err';$('homeLead').setAttribute('role','alert')
-    $('homeLead').textContent='Kamu tetap tinggal di '+name+'. '+(taken?(choice.kind?word+' '+choice.unit.split(' · ')[1]:to)+' baru saja ditempati warga lain, jadi pilih '+word.toLowerCase()+' lain di peta.':'Perpindahan belum berhasil '+offlineText)
+    $('homeLead').textContent=e.unsure?'Kepindahanmu '+unsureText:'Kamu tetap tinggal di '+name+'. '+(taken?(choice.kind?word+' '+choice.unit.split(' · ')[1]:to)+' baru saja ditempati warga lain, jadi pilih '+word.toLowerCase()+' lain di peta.':'Perpindahan belum berhasil '+offlineText)
     $('moveGo').disabled=$('moveBack').disabled=false
     if(!taken)return
     $('moveGo').textContent='Pilih '+word.toLowerCase()+' lain';$('moveGo').onclick=toMap
@@ -183,7 +184,7 @@ export function residences({panel,visit,enter,moved,camera,focus,finish,notify,f
   const kit=Math.max(current.kit||0,[3,1,2][current.kind],[3,1,2][next.kind])
   const moveId=crypto.randomUUID?.()??crypto.getRandomValues(new Uint32Array(4)).join('-')
   keep({...choice,kit,moveId})
-  localStorage.removeItem(roomKey(current))
+  try{localStorage.removeItem(roomKey(current))}catch{} // The move is made; the old layout is only left over.
  }
  function choose(site){
   if(online){chooseOnline(site);return}

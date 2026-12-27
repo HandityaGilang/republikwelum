@@ -66,6 +66,46 @@ test('a refused home keeps the old one and learns what is taken',async()=>{
  assert.equal(state.me.home,'B1');assert.deepEqual(state.taken,['B1','B2'])
 })
 
+test('a move whose answer is lost counts when the server has made it',async()=>{
+ const lost=async()=>{throw TypeError('network')}
+ let home='B1',commits=true,after=null
+ const server=path=>{
+  if(path==='/api/me')return after?.()??Promise.resolve(ok({...resident,home}))
+  if(commits)home='B2'
+  after=probe
+  return lost()
+ }
+ let probe=null
+ await signIn();globalThis.fetch=server
+ await takeHome('B2')
+ assert.equal(state.me.home,'B2')
+ // Lost on the way there: still at the old home, and that much is certain.
+ home='B1';commits=false;after=null
+ await signIn();globalThis.fetch=server
+ await assert.rejects(takeHome('B2'),error=>error.status===0&&!error.unsure)
+ assert.equal(state.me.home,'B1')
+ // The second question is lost as well: nobody knows.
+ after=null;probe=lost
+ await signIn();globalThis.fetch=server
+ await assert.rejects(takeHome('B2'),{status:0,unsure:true})
+})
+
+test('nothing tells of a move before the one who asked for it',async()=>{
+ await signIn()
+ const told=[]
+ ui.changed=what=>told.push(what)
+ let commit
+ globalThis.fetch=path=>path==='/api/me/home'?new Promise(done=>{commit=()=>done(ok({home:'B2'}))}):Promise.resolve(ok(commit?{...resident,home:'B2'}:resident))
+ const move=takeHome('B2')
+ await flush();await flush()
+ // The server has moved the resident; a poll gets there before the answer to the move.
+ await refreshMe()
+ assert.deepEqual(told,[])
+ commit();await move
+ assert.deepEqual(told,['home']);assert.equal(state.me.home,'B2')
+ ui.changed=null
+})
+
 test('an answer asked for before a change cannot undo it',async()=>{
  await signIn()
  // Every other time /me is asked, the answer waits: refreshMe first, then the check before the write.
