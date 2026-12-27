@@ -210,6 +210,17 @@ for(const name of ['Track_12','Track_13','Track_14','Dimas-Selamat-Datang-1','We
 assert(!page.includes('elevenlabsusercontent'))
 console.log('20 arrivals and offline audio OK')
 
+// One lost brace makes the browser drop every rule after it, and nothing else fails.
+for(const name of fs.readdirSync('src').filter(f=>f.endsWith('.css'))){
+ let depth=0
+ for(const [mark] of fs.readFileSync('src/'+name,'utf8').matchAll(/\/\*[^]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[{}]/g)){
+  if(mark==='{')depth++
+  if(mark==='}')depth--
+  assert(depth>=0,name+': a closing brace too many')
+ }
+ assert.equal(depth,0,name+': unclosed braces')
+}
+
 const testBus=cabin()
 const riders=Array.from({length:9},()=>({}))
 for(const person of riders.slice(0,8))assert(testBus.assign(person,'1A'))
