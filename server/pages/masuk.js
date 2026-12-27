@@ -1,7 +1,6 @@
 // /masuk?t=<token>. The token leaves the address bar before any request and lives only in this variable:
 // never in storage, history or a log. Only the button spends it, so a link preview cannot.
 import {nameProblem} from '../../shared/names.js'
-import {ageProblem} from '../../shared/age.js'
 
 let token=new URLSearchParams(location.search).get('t')
 history.replaceState(null,'','/masuk')
@@ -102,6 +101,9 @@ async function send(button,path,body,offline){
  return null
 }
 
+// Is it on the calendar? Nothing here reads the phone's clock, which may be wrong: the server decides about age.
+const isDate=text=>{const at=Date.parse(text);return !Number.isNaN(at)&&new Date(at).toISOString().startsWith(text)}
+
 $('buka').addEventListener('click',async()=>{
  const answer=await send($('buka'),'/api/entry/open',{token},'Koneksi terputus. Tautanmu masih berlaku. Coba tekan Masuk lagi.')
  if(!answer)return
@@ -115,10 +117,9 @@ form.addEventListener('submit',event=>{
  const name=$('nama').value,consent=$('setuju').checked
  const day=$('tgl').value.trim(),month=$('bln').value,year=$('thn').value.trim()
  const birthDate=[year,month,day.padStart(2,'0')].join('-')
- const age=day&&month&&year?ageProblem(birthDate,Date.now(),minAge):'birth_empty'
+ const birth=!(day&&month&&year)?'birth_empty':isDate(birthDate)?null:'birth_invalid'
  for(const field in controls)mark(field)
- if(age==='under_age')return refuse()
- const problems=[name.trim()?nameProblem(name):'name_empty',age,consent?null:'consent_required'].filter(Boolean)
+ const problems=[name.trim()?nameProblem(name):'name_empty',birth,consent?null:'consent_required'].filter(Boolean)
  if(problems.length)return showErrors(problems)
  send($('kirim'),'/api/entry/register',{token,name,birthDate,consent},'Koneksi terputus. Isianmu tidak hilang. Coba daftar lagi.')
 })
