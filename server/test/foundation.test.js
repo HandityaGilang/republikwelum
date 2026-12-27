@@ -41,6 +41,18 @@ describe('worker',()=>{
  it('a POST with neither passes',async()=>{
   expect((await call('/api/test/open',{method:'POST'})).status).toBe(200)
  })
+ it('a body that says it is too large is refused unread, and one that does not say so after reading',async()=>{
+  for(const [path,limit] of [['/api/entry/open',16384],['/webhooks/instagram',4*1024*1024]]){
+   const send=async init=>{
+    const request=new Request(ORIGIN+path,{method:'POST',...init})
+    const response=await worker.fetch(request,env,createExecutionContext())
+    return {status:response.status,read:request.bodyUsed}
+   }
+   expect(await send({body:'{}',headers:{'Content-Length':String(limit+1)}}),path).toEqual({status:413,read:false})
+   expect(await send({body:' '.repeat(limit+1)}),path).toEqual({status:413,read:true})
+   expect((await send({body:' '.repeat(limit)})).status,path).not.toBe(413)
+  }
+ })
  it('a dev route is 404 in production',async()=>{
   expect((await call('/api/test/dev',{method:'POST'})).status).toBe(200)
   expect((await call('/api/test/dev',{method:'POST'},{ENVIRONMENT:'production'})).status).toBe(404)

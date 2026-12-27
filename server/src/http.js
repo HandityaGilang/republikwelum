@@ -11,9 +11,16 @@ export function json(data,status=200,headers={}){
 // Always throws, so both fail(...) and throw fail(...) end the request.
 export function fail(status,code){throw new HttpError(status,code)}
 
-export async function readJson(request,maxBytes=16384){
+// The declared length refuses a large body unread; the second check is for one that does not declare it.
+export async function readBody(request,maxBytes){
+ if(Number(request.headers.get('Content-Length'))>maxBytes)fail(413,'too_large')
  const bytes=await request.arrayBuffer()
  if(bytes.byteLength>maxBytes)fail(413,'too_large')
+ return bytes
+}
+
+export async function readJson(request,maxBytes=16384){
+ const bytes=await readBody(request,maxBytes)
  try{return JSON.parse(new TextDecoder().decode(bytes))}catch{fail(400,'bad_json')}
 }
 

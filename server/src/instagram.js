@@ -2,7 +2,7 @@
 // message id in dm_seen before it answers. Meta's request shapes: docs/research/instagram-platform.md.
 // Nothing Meta says about a sender (username, follow status) is stored or logged.
 import {createHmac,timingSafeEqual,createHash} from 'node:crypto'
-import {json,fail,readJson} from './http.js'
+import {json,fail,readBody,readJson} from './http.js'
 import {createLink} from './links.js'
 import {COPY,BUTTON_TITLE} from './bot-copy.js'
 
@@ -15,6 +15,8 @@ const POLL_CALLS=40
 // 30 daily retries before the bot would go silent.
 const TOKEN_TRY_MS=WINDOW_MS
 const TOKEN_LEFT_MS=30*WINDOW_MS
+// Meta sends at most 1000 updates in one call, each with at most 1000 bytes of text.
+const WEBHOOK_BYTES=4*1024*1024
 const WEBHOOK_PATH='/webhooks/instagram'
 
 const sha256=text=>createHash('sha256').update(String(text)).digest()
@@ -150,7 +152,7 @@ function signed(raw,header,secret){
 }
 
 async function receive(request,env,{now}){
- const raw=Buffer.from(await request.arrayBuffer())
+ const raw=Buffer.from(await readBody(request,WEBHOOK_BYTES))
  if(!signed(raw,request.headers.get('X-Hub-Signature-256'),env.IG_APP_SECRET))fail(401,'bad_signature')
  // One intake path at a time. Nothing confirms that the webhook's mid equals the polled message id, and
  // answering a message on both paths would send a second link that cancels the first.
