@@ -67,8 +67,11 @@ async function changeCampaign(request,env,{params}){
  const startsAt=body?.startsAt??old.starts_at,endsAt=body?.endsAt??old.ends_at,status=body?.status??old.status
  period(startsAt,endsAt)
  if(!STATUSES.includes(status))fail(422,'bad_status')
- await env.DB.prepare('UPDATE campaigns SET name=?2,starts_at=?3,ends_at=?4,status=?5 WHERE id=?1')
+ // A placement outside its campaign is never shown, so dates that would leave one there are refused.
+ const {meta}=await env.DB.prepare(`UPDATE campaigns SET name=?2,starts_at=?3,ends_at=?4,status=?5 WHERE id=?1
+  AND ((starts_at=?3 AND ends_at=?4) OR NOT EXISTS (SELECT 1 FROM placements WHERE campaign_id=?1 AND (starts_at<?3 OR ends_at>?4)))`)
   .bind(old.id,name,startsAt,endsAt,status).run()
+ if(!meta.changes)fail(422,'campaign_excludes_placement')
  return json({ok:true})
 }
 
@@ -129,8 +132,10 @@ async function addPlacement(request,env){
  if(!creative)fail(422,'unknown_creative')
  if(creative.kind!==slot.kind)fail(422,'wrong_slot_kind')
  try{
-  const {meta}=await env.DB.prepare('INSERT INTO placements (campaign_id,creative_id,slot,starts_at,ends_at) VALUES (?1,?2,?3,?4,?5)')
+  const {meta}=await env.DB.prepare(`INSERT INTO placements (campaign_id,creative_id,slot,starts_at,ends_at)
+   SELECT id,?2,?3,?4,?5 FROM campaigns WHERE id=?1 AND starts_at<=?4 AND ends_at>=?5`)
    .bind(creative.campaign_id,creative.id,slot.id,body.startsAt,body.endsAt).run()
+  if(!meta.changes)fail(422,'placement_outside_campaign')
   return json({id:meta.last_row_id},201)
  }catch(error){
   const code=/creative_not_approved|slot_taken/.exec(error.message)?.[0]

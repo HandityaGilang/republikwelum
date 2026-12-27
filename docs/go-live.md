@@ -240,7 +240,7 @@ In `<PUBLIC_ORIGIN>/admin`:
 3. Upload the material: JPEG, PNG or WebP up to 400 KB for a board; MP3 up to 900 KB for the radio.
    The game prints "Iklan" itself. A click address must be `https`.
 4. Review and approve it.
-5. Place it in a slot with a start and end.
+5. Place it in a slot with a start and end inside the campaign's dates.
 6. Copy the report link and send it: `<PUBLIC_ORIGIN>/laporan/<token>`. Anyone with the link can read
    it. The same address plus `.csv` downloads the figures.
 

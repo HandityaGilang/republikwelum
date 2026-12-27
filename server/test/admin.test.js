@@ -215,6 +215,26 @@ describe('placements',()=>{
   expect((await place(999,1,2)).status).toBe(422)
   expect((await place(creativeId,2,2)).status).toBe(422)
  })
+ it('refuses a placement outside its campaign, and campaign dates that would leave one outside',async()=>{
+  const {id}=await campaign()
+  const creativeId=await approved(id)
+  for(const [from,to] of [[999,2000],[8000,9001],[9000,9500]])
+   expect(await place(creativeId,from,to)).toEqual({status:422,error:{code:'placement_outside_campaign'}})
+  expect((await one('SELECT COUNT(*) AS n FROM placements')).n).toBe(0)
+  const edges=await place(creativeId,1000,9000)
+  expect(edges.status).toBe(201)
+  const {placements}=await(await call('/api/admin/placements')).json()
+  expect(placements).toEqual([{id:edges.id,campaignId:id,creativeId,slot:'billboard-1',startsAt:1000,endsAt:9000}])
+
+  const change=async body=>answer(await send('PATCH','/api/admin/campaigns/'+id,body))
+  for(const body of [{startsAt:1001},{endsAt:8999},{startsAt:9000,endsAt:9500,name:'x'}])
+   expect(await change(body)).toEqual({status:422,error:{code:'campaign_excludes_placement'}})
+  expect(await one('SELECT name,starts_at,ends_at FROM campaigns')).toEqual({name:'Kampanye Contoh',starts_at:1000,ends_at:9000})
+  expect((await change({startsAt:500,endsAt:9500})).status).toBe(200)
+  // A placement already outside must not stop a change that leaves the dates alone.
+  await run('UPDATE placements SET ends_at=9999')
+  expect((await change({status:'paused',endsAt:9500})).status).toBe(200)
+ })
  it('ends a running placement that has figures, keeps them, and frees its slot at once',async()=>{
   const now=Date.now(),HOUR=3600000
   const {id:advertiserId}=await post('/api/admin/advertisers',{name:'a'})
